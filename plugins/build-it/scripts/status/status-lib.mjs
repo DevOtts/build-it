@@ -77,7 +77,7 @@ export function movedEvidence(repoRoot, implDir, relPath) {
 // Matched on path segments of the real path, so a .taskstate link left by `do-it migrate` resolves to the new one.
 export function underBuildState(relParts) {
   const dirs = relParts.slice(0, -1);
-  if (dirs.includes('.taskstate')) return true;
+  if (dirs.includes('.taskstate')) return true; // legacy folder of an un-migrated project
   for (let i = 0; i + 2 < dirs.length; i++) {
     if (dirs[i] === '.do-it' && dirs[i + 1] === 'build' && dirs[i + 2] === 'state') return true;
   }

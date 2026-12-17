@@ -204,7 +204,7 @@ with: ID, description, steps, expected result."
 
 ## Phase 6 — FINAL REPORT
 
-**This report is a feeder.** Running under `/build-it`, every result maps onto the conductor's unified report and the Go-Live verdict maps onto the DoD table — it never stands as a second, competing verdict. Standalone runs use the format directly. Either way, append each test's evidence (command · quoted output · verdict) to `.taskstate/evidence.md` as it happens — the conductor's claim gate and verifier read that ledger.
+**This report is a feeder.** Running under `/build-it`, every result maps onto the conductor's unified report and the Go-Live verdict maps onto the DoD table — it never stands as a second, competing verdict. Standalone runs use the format directly. Either way, append each test's evidence (command · quoted output · verdict) to `.do-it/build/state/evidence.md` as it happens — the conductor's claim gate and verifier read that ledger. Projects not yet migrated keep their old folder (e.g. `.taskstate/`) until `do-it migrate`; the scripts pick the right one (`node "${CLAUDE_PLUGIN_ROOT}/scripts/where.mjs" state` prints it).
 
 When all tests complete (or you've exhausted fix cycles), output:
 
