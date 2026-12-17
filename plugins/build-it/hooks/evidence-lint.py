@@ -26,7 +26,7 @@ if _HERE not in sys.path:
 
 LEGACY_STATE = ".taskstate"  # pre-4.4.0 location, used only when the resolver is unavailable
 # Path parts that name a build reports folder: the new one and the legacy writable one.
-REPORT_DIR_PARTS = [os.path.join(".do-it", "build", "reports"), ".build-it-reports"]
+REPORT_DIR_PARTS = [os.path.join(".do-it", "build", "reports"), ".build-it-reports"]  # new, legacy
 _CTX = {"cwd": None, "state": None}
 
 

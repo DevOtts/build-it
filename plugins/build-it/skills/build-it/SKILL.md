@@ -11,7 +11,7 @@ You are running a goal-to-DoD delivery, usually unattended. The user hands you a
 
 Three principles govern everything below (evidence: `docs/research/01-fable5-vs-opus.md` §4):
 1. **Gates, not vibes** — every load-bearing behavior has a trigger, a test, and an action, checked at a decision point. Standing exhortations decay over a long run; gates don't.
-2. **Externalize state** — everything the run must not forget lives on disk in `.taskstate/` and is re-read at phase boundaries. State that survives compaction beats retention you don't have.
+2. **Externalize state** — everything the run must not forget lives on disk in the build state folder (`.do-it/build/state/`) and is re-read at phase boundaries. State that survives compaction beats retention you don't have.
 3. **Verify with fresh eyes** — the honesty mechanism is structural (evidence ledger + fresh-context audit), not motivational.
 
 This skill is a **conductor, not a replacement**. Environment setup, approach selection, fix-test cycles and UI verification live in `/launch`, `/iterate`, `/full-qa` and `/chrome-cdp-control`; invoke them by name. If a behavior exists in one of those skills, call it — do not paste a worse copy here. If a delegated skill is missing in this environment, perform that phase's work inline following the same principle it would have applied, and note in the report that it ran inline. Degrade, never break.
@@ -23,20 +23,31 @@ This skill is a **conductor, not a replacement**. Environment setup, approach se
 Each gate is a self-audit at a specific decision point. Canonical wording: this catalog (CONTRACT §1).
 
 - **Turn-end gate** — trigger: before ending any turn · test: is the last paragraph a plan, question, or promise ("I'll…", "next I would…", "let me know when…")? · action: do that work now with tool calls, or report BLOCKED with the reason. Never end a turn on a promise.
-- **Claim gate** — trigger: before reporting any DoD criterion status · test: does `.taskstate/evidence.md` contain a tool result **from this session** backing it? · action: no ledger entry → the status is IMPLEMENTED-NOT-VERIFIED, mechanically. VERIFIED is a ledger lookup, not a judgment call.
+- **Claim gate** — trigger: before reporting any DoD criterion status · test: does `.do-it/build/state/evidence.md` contain a tool result **from this session** backing it? · action: no ledger entry → the status is IMPLEMENTED-NOT-VERIFIED, mechanically. VERIFIED is a ledger lookup, not a judgment call.
 - **State-change gate** — trigger: before any state-changing command (restart, delete, config edit, migration) · test: does the evidence support *this specific action*, or does the signal merely pattern-match a known failure? · action: if it only pattern-matches, gather the missing evidence first.
 - **Phase-boundary gate** — trigger: entering any phase (epic, wave, executor handoff, post-compaction resume) · test: have `grounding.md`, `decisions.md`, `run-memory.md` been re-read *in this phase*? · action: re-read them before acting; refresh `grounding.md` if the phase changes what is being touched.
 - **Delegation gate** — trigger: after any subagent/team completes or goes idle · test: does its output exist on disk and is it non-empty/valid? · action: idle ≠ delivered — if absent, re-dispatch or take over inline; relay conclusions, not transcript dumps. (Parallel *mutating* work: existence is necessary but not sufficient — the integration gate is the acceptance bar.)
-- **Interlock gate** (safe parallel, v3) — trigger: at run start, and before spawning any parallel *mutating* agent · test: does `.taskstate/RUNLOCK` show a **live** holder (heartbeat < 10 min) owned by another run? · action: acquire the RUNLOCK (`{owner, host, pid, startedAt, heartbeat}`) **atomically** (exclusive-create — never read-then-check-then-write) at run start and refresh its heartbeat **on a timer (2–3 min), not only at phase boundaries**; if another live run holds it, do **not** co-mutate the tree — report BLOCKED ("another run owns this tree: <owner>") or wait; a **stale** lock (expired heartbeat **and** owner not provably alive — same-host pid check first) may be reclaimed with a logged `run-memory.md` note; release on the stop-hook. The working tree is shared state — serialize or isolate concurrent writers, never hope. See `../references/parallel-safety.md`.
+- **Interlock gate** (safe parallel, v3) — trigger: at run start, and before spawning any parallel *mutating* agent · test: does a `RUNLOCK` (`node "$P" lock` prints the held one — new or legacy folder) show a **live** holder (heartbeat < 10 min) owned by another run? · action: acquire the RUNLOCK (`{owner, host, pid, startedAt, heartbeat}`) **atomically** in the build state folder `$S/RUNLOCK` (exclusive-create — never read-then-check-then-write) at run start and refresh its heartbeat **on a timer (2–3 min), not only at phase boundaries**; if another live run holds it, do **not** co-mutate the tree — report BLOCKED ("another run owns this tree: <owner>") or wait; a **stale** lock (expired heartbeat **and** owner not provably alive — same-host pid check first) may be reclaimed with a logged `run-memory.md` note; release on the stop-hook. The working tree is shared state — serialize or isolate concurrent writers, never hope. See `../references/parallel-safety.md`.
 - **Worktree gate** (safe parallel, v3) — trigger: before fanning out parallel agents that write/edit files · test: does each *mutating* agent have its own working tree, or are two sharing one `.git`? · action: each parallel mutating agent gets its own `git worktree` on an `agent/<lane>` branch off the run base; the **coordinator alone** merges lanes back, **sequentially**. Read-only fan-out (research/search/audit) may share the tree; it still never mutates git. No subagent runs `git merge`/`checkout`/`reset` in a shared tree. See `../references/parallel-safety.md`.
 - **Integration gate** (safe parallel, v3) — trigger: after a slice/worktree merges back, before the wave is accepted · test: does the **merged** tree pass the project's integration shape (build, lockfile present + consistent, declared tests/lints) — not merely "the worker's file exists"? · action: run the integration check on the merged result; a slice green in isolation but integration-broken (canonical: a `package.json` added with no lockfile → CI break) is **reopened, not accepted**. Acceptance is integration, not existence. See `../references/parallel-safety.md`.
 - **Status-boundary gate** — trigger: entering or leaving any task (start, block, unblock, finish) in a run whose package has a `status.json` · test: did the status writer exit 0 for *this* boundary? · action: run the boundary's command from the Status board section now; if the writer refuses, fix the cause (usually missing evidence) or report the task BLOCKED quoting the writer's refusal. A task finished without a write counts as not finished.
 
 ---
 
+## Where files go
+
+build-it keeps run state and reports under the project's one `.do-it/` home:
+
+| Folder | Holds | Scope |
+|---|---|---|
+| `.do-it/build/state/` | `grounding.md`, `decisions.md`, `evidence.md`, `run-memory.md`, `dod.md`, `breakdown-*.md`, `features-*.json`, `progress-*.md`, `RUNLOCK`, `hooks.log`, `results/` | the current checkout: a run in a git worktree keeps its own, so parallel runs never merge their evidence or collide on the lock |
+| `.do-it/build/reports/` | `report.md`, `lessons.md`, the credentials artifact | the main checkout (shared by its worktrees) |
+
+Resolve both once at Step 2 and record them in `grounding.md`: set `P=${CLAUDE_PLUGIN_ROOT}/scripts/where.mjs`, then `S=$(node "$P" state)` and `R=$(node "$P" reports)`. Every `.do-it/build/state/` path below means `$S`, every `.do-it/build/reports/` path means `$R`. Projects not yet migrated keep their old folder (e.g. `.taskstate/`, `.build-it-reports/`) until `do-it migrate`; the scripts pick the right one (and print `legacy folder … in use — run do-it migrate` once). Never write to both, never create the old folders in a project that has none. A legacy `.fable-it-reports/` (pre-v3.1.0 runs) is read-only: `node "$P"` lists it as `also read`; read its `lessons.md`, never write there.
+
 ## The run-state contract
 
-Created at Step 2, all in `.taskstate/` (run state never goes in `.claude/`, which is reserved for hooks/evals that must live there):
+Created at Step 2, all in `.do-it/build/state/` (run state never goes in `.claude/`, which is reserved for hooks/evals that must live there):
 
 | File | Contents |
 |---|---|
@@ -45,7 +56,23 @@ Created at Step 2, all in `.taskstate/` (run state never goes in `.claude/`, whi
 | `evidence.md` | **the evidence ledger**: one entry per criterion per verification attempt — timestamp · command · quoted output · verdict |
 | `run-memory.md` | failed approaches (never retry blind), env quirks, decision rationale, surprises, delegation tier log |
 
-Cross-run memory: at the end of the run, roll durable lessons into `.build-it-reports/lessons.md`; read it at Step 0 of every future run on the same project. A legacy `.fable-it-reports/lessons.md` (pre-v3.1.0 runs) may be read for lessons, read-only; never create or write `.fable-it-reports/`.
+Cross-run memory: at the end of the run, roll durable lessons into `.do-it/build/reports/lessons.md`; read it at Step 0 of every future run on the same project. A legacy `.fable-it-reports/lessons.md` (pre-v3.1.0 runs) may be read for lessons, read-only; never create or write `.fable-it-reports/`.
+
+**OKF frontmatter.** Every Markdown file the run writes for people or agents to read later starts at line 1 with an OKF v0.3 frontmatter block (one-home CONTRACT §7): `evidence.md` (`type: Evidence Ledger`), `decisions.md` (`type: Decision Log`), `dod.md` (`type: Definition of Done`), `report.md` (`type: Build Report`), `lessons.md` (`type: Lessons`) and the credentials artifact (`type: Credentials Notice`). Shape:
+
+```yaml
+---
+type: Evidence Ledger
+title: "Evidence ledger: <goal, one line>"
+description: "Every verification attempt of this run: timestamp, command, quoted output, verdict."
+tags: [build-it, evidence]
+generated: { by: "build-it/4.4.0", at: "<ISO-8601 run start>" }
+x-build-it-goal: "<goal, one line>"
+x-do-it-run: "<run id>"
+---
+```
+
+`x-do-it-run` only when a do-it run id is known (`DO_IT_RUN_ID`, or the run's handoff). OKF `status` is lifecycle only (`draft` while the run is open, `stable` once delivered); a DoD verdict (VERIFIED, BLOCKED) never goes in `status`, it goes in `x-build-it-*` keys or the body. When you append to an existing file, keep its frontmatter as it is (update `generated.at` only for a meaningful change). Keep `- [ ]` out of the frontmatter of `dod.md`: the checkbox list is the body. `grounding.md`, `run-memory.md`, `breakdown-*.md`, `progress-*.md` and `hooks.log` are scratch state and need no frontmatter.
 
 The claim-grounding rule (Anthropic-measured — it "nearly eliminated fabricated status reports"): a criterion may be reported VERIFIED **only if `evidence.md` holds a passing tool result from this session**. Everything else is IMPLEMENTED-NOT-VERIFIED or BLOCKED. This converts honest reporting from self-policing into a lookup.
 
@@ -68,7 +95,7 @@ report   node "$W" view --file "$F"
 
 - **Run start: register the session** (so a build session shows up live even if the user forgot `/init-it`). When the goal or kickoff names an implementation folder, run once at Step 2, after resolving `F`: `node "$I" <name> --role build --repo <repo root>`, where `I` is init-it's `scripts/init-it.mjs` (env `INIT_IT_SCRIPT`, else the newest installed `plugins/cache/*/init-it/<ver>/scripts/init-it.mjs`). Re-running is idempotent (same session id: no duplicate, role updated). init-it not installed → skip with one `grounding.md` line; any non-zero exit → record its message and continue (registration never blocks a build). init-it writes `status.json` only through this same writer (`session add --by init-it`).
 - `<ID>` is the task id exactly as in `status.json`; `<tier>` is the model tier doing the work, so the owner reads `build-it:sonnet`.
-- `<evidence>` is a repo-relative, non-empty file under the implementation folder or a `.taskstate/` dir — the test output or result log that backs the task. No such file yet → the task is not finished; do not write `done`.
+- `<evidence>` is a repo-relative, non-empty file under the implementation folder or the build state folder (`.do-it/build/state/`, or `.taskstate/` in an un-migrated project) — the test output or result log that backs the task. No such file yet → the task is not finished; do not write `done`.
 - Write at the boundary, not at the end of the run. A task finished without a write counts as not finished. Refresh the task's `piece` row after its finish (`whats_left` is one plain line, never a percent).
 - In parallel runs the coordinator makes every write against the one `status.json` in the run base tree, never a lane worktree's copy; a lane's finish is written after its integration gate passes.
 - Never write `verified` (review-it's), never hand-edit `status.json` or `STATUS.md` (the writer re-renders it), never type a percent. A non-zero exit means nothing changed: fix the cause or report BLOCKED with the writer's message.
@@ -84,7 +111,7 @@ report   node "$W" view --file "$F"
 - `paths` — default: infer from the goal and workspace.
 - `credentials` — default: read `.full.credentials`, then `.env`. Tokens created mid-run go in the credentials artifact (Step 8).
 - `scope fence` — default: nothing fenced, but honor any "don't touch X" in the goal.
-- `report location` — default: `.build-it-reports/` at the workspace root (create it; keeps the repo root clean and one path `.gitignore`-able).
+- `report location` — default: `.do-it/build/reports/` (`$R`, resolved at Step 2; created on first write; keeps the repo root clean and one path `.gitignore`-able).
 - `parallelization` — default: don't ask; infer at Step 3.
 
 If the goal text already contains paths, credentials hints, or scope fences, lift them out rather than asking.
@@ -95,7 +122,7 @@ If the goal text already contains paths, credentials hints, or scope fences, lif
 
 Extract the goal and DoD from whatever the user pasted, however informally.
 - DoD already numbered and testable → keep verbatim. Prose or vague → restructure into numbered, individually verifiable criteria and show the result. Do not silently reinterpret — a wrong DoD wastes the whole unattended run.
-- Read `.build-it-reports/lessons.md` if it exists — prior runs on this project already paid for those lessons.
+- Read `lessons.md` in the build reports folder if it exists (`node "${CLAUDE_PLUGIN_ROOT}/scripts/where.mjs" reports`, plus any `also read` legacy folder) — prior runs on this project already paid for those lessons.
 - **Model-adaptive posture:** detect and declare the running model (harness self-identification; else the kickoff prompt's declaration; else assume the strictest posture). Apply the per-model posture table in `../references/model-tiers.md` §1 (relative to this skill's base directory; ships with the plugin) as deltas on this contract — reference that table, never copy it (copies drift). Sonnet 5 runs tighten re-grounding cadence and restate gates inline; Opus 4.8 runs apply the full over-engineering suppressors; Fable 5 runs may relax the verifier to recommended. State the detected model and applied posture row in your first status update.
 
 State optional-slot assumptions in one short block, then proceed. Do not wait for confirmation; the user said go.
@@ -119,14 +146,14 @@ You are operating autonomously. The user cannot answer mid-task, so "Want me to�
 ## Step 2 — Pre-grounding gate (before any code)
 
 1. Read the real source of truth — the actual schema, file, connector, tenant shape — not your memory of it.
-2. Create the four run-state files (contract above). `grounding.md` states how the data is modeled and where it is stored, and names, per DoD item, what it will be verified against (endpoint, table, page, log) and whether that target is reachable this session. No verification path nameable → flag it now; with no path there will be no `evidence.md` entry to look up, so the claim gate will end it IMPLEMENTED-NOT-VERIFIED.
+2. Resolve the folders (`S`, `R` — see Where files go) and create the four run-state files (contract above). `grounding.md` states how the data is modeled and where it is stored, and names, per DoD item, what it will be verified against (endpoint, table, page, log) and whether that target is reachable this session. No verification path nameable → flag it now; with no path there will be no `evidence.md` entry to look up, so the claim gate will end it IMPLEMENTED-NOT-VERIFIED.
 3. From here on the phase-boundary gate applies: every phase starts by re-reading `grounding.md`, `decisions.md`, `run-memory.md`.
 
 ## Step 3 — Decide the approach (delegate to /launch, unattended)
 
 Invoke `/launch` in **unattended mode** for environment inventory, tooling setup, and the single-vs-subagents-vs-team decision; recommendations are logged to `decisions.md` and proceeded on, never waited on.
 
-**Own the decomposition.** Break the goal into epics → stories → tasks, map every DoD item to the task that satisfies it, persist to `.taskstate/breakdown-<version>.md`. The DoD-to-task mapping is what lets the report show status per criterion.
+**Own the decomposition.** Break the goal into epics → stories → tasks, map every DoD item to the task that satisfies it, persist to `.do-it/build/state/breakdown-<version>.md`. The DoD-to-task mapping is what lets the report show status per criterion.
 
 **Coherence rule** (overrides any parallelism recommendation):
 - Genuinely independent subparts sharing no critical decision → parallelize freely.
@@ -165,7 +192,7 @@ Invoke `/launch` in **unattended mode** for environment inventory, tooling setup
 
 During cycles, the catalog gates run continuously: **claim gate** — every verification attempt appends its entry (timestamp · command · quoted output · verdict) to `evidence.md` the moment it happens, not at report time; **delegation gate** — check every subagent's output on disk before building on it; **state-change gate** — before every restart/delete/config edit; **phase-boundary gate** — at every executor handoff.
 
-Run cycles until every criterion is VERIFIED in the ledger or reasonable approaches are exhausted. Track progress in `.taskstate/`; if infra fails mid-run (API 529, disconnect), resume from `.taskstate/` — never let infra failure masquerade as task failure.
+Run cycles until every criterion is VERIFIED in the ledger or reasonable approaches are exhausted. Track progress in `.do-it/build/state/`; if infra fails mid-run (API 529, disconnect), resume from `.do-it/build/state/` — never let infra failure masquerade as task failure.
 
 **Review checkpoints** (when the plan has `plan/READINESS.json`). plan-it decides how many review-it checkpoints this implementation gets and where they sit (`review_checkpoints`, scaled by size, complexity and importance); build-it never changes the count. Set `C=${CLAUDE_PLUGIN_ROOT}/scripts/checkpoints/checkpoints.mjs`. At Step 2 run `node "$C" plan --readiness plan/READINESS.json` and copy its output into `grounding.md`. At every wave boundary, and before the adversarial pass, the merge and the release, run `node "$C" due --at <W1|adversarial|pre-merge|pre-release>`; for each DUE line invoke `/review-it` on that scope and have it write its report to the named verdict path with a `checkpoint: CP-NN` line and a `verdict: PASS|FAIL` line. Then `node "$C" check --id CP-NN`: exit 0 is PASS; exit 1 (FAIL, or a verdict file that is contradictory or invalid) sends the failing cases back into the fix cycle, then re-run the same checkpoint; exit 2 means no verdict yet. Only report prose counts: lines in fenced or indented code and HTML comments are ignored, and the overall `verdict:` lines must all say exactly PASS or FAIL. A checkpoint holds only what its `gates` name, for the work it `covers`: a wave checkpoint holds the slices that depend (directly or through others) on that wave, and the promotion of that wave's work; pre-merge holds the merge; pre-release the release. It never holds independent work, so a missing verdict never idles the run. Before starting a slice run `node "$C" gate --action start --slice <id>`, and before a promote, the merge or the release `node "$C" gate --action promote|merge|release [--slice <id>]`: exit 0 go ahead; exit 2 held (it names each unmet checkpoint), so take other ready work while the review runs; exit 1 the gate cannot tell (it says what is missing, for example slices without a `wave`), so fix the plan input, never guess. Before Step 6, `node "$C" status` must exit 0, or each non-PASS checkpoint is listed in the report as a blocker. No block in READINESS.json (an older plan) → run the one pre-merge checkpoint the script names and say so in the report.
 
@@ -174,6 +201,23 @@ Run cycles until every criterion is VERIFIED in the ledger or reasonable approac
 One report format. It is **the single verdict source**: `/iterate` and `/full-qa` reports are feeders — their findings and Go-Live verdicts map onto this DoD table and never stand alone beside it.
 
 ```
+---
+type: Build Report
+title: "Build-it Report: <goal, one line>"
+description: "<one sentence: the outcome, e.g. 5 of 6 DoD criteria verified with ledger evidence, 1 blocked on staging credentials>"
+tags: [build-it, report]
+generated: { by: "build-it/4.4.0", at: "<ISO-8601 time the report was written>" }
+sources:
+  - { id: evidence, resource: "<S>/evidence.md" }
+  - { id: decisions, resource: "<S>/decisions.md" }
+status: stable
+x-build-it-goal: "<goal, one line>"
+x-build-it-verified: <count of VERIFIED rows, each backed by a ledger entry>
+x-build-it-implemented-not-verified: <n>
+x-build-it-blocked: <n>
+x-build-it-model: "<detected model>"
+x-do-it-run: "<run id, only inside a do-it run>"
+---
 # Build-it Report — <goal, one line>
 Run window: <start> → <end>   |   Model: <detected model + posture row>   |   Approach: <single / subagents / team>
 
@@ -205,13 +249,15 @@ Run window: <start> → <end>   |   Model: <detected model + posture row>   |   
 
 Every status cell obeys the claim gate: VERIFIED rows quote their `evidence.md` entry; rows without a ledger entry cannot read VERIFIED. Fill the report from the ledger, not from memory. Progress comes from the quoted `status-write view` output, never a typed percent.
 
-**Communication register:** written for a teammate waking up and catching up. Lead with the outcome; complete sentences; no invented codenames, no fragment/arrow-chain shorthand; include what matters even if longer — readable beats concise. Roll durable lessons (failed approaches, env quirks worth keeping) from `run-memory.md` into `.build-it-reports/lessons.md`.
+**Communication register:** written for a teammate waking up and catching up. Lead with the outcome; complete sentences; no invented codenames, no fragment/arrow-chain shorthand; include what matters even if longer — readable beats concise. Roll durable lessons (failed approaches, env quirks worth keeping) from `run-memory.md` into `.do-it/build/reports/lessons.md` (OKF `type: Lessons`; append under a dated heading, keep the frontmatter).
 
 ## Step 7 — Verify with fresh eyes (mandatory before delivery)
 
 The draft report never ships unaudited. Self-critique is weaker than fresh eyes: spawn a **fresh-context verifier** subagent (top tier — the never-downgrade list protects it) with exactly this framing:
 
-> You are a fresh-context verifier auditing a delivery report. You have no access to the implementation conversation and must not seek it. Read ONLY these three inputs: (1) the DoD, (2) the draft report, (3) `.taskstate/evidence.md` — never the implementation conversation or the code history. Challenge by default: for every row marked VERIFIED, look up its `evidence.md` entry; CHALLENGE the row if no entry exists, or if the quoted output does not actually demonstrate the criterion (wrong target, mock data, missing assertion). Also flag hedged wording on rows whose ledger evidence is adequate. Return one line per DoD row: CONFIRM or CHALLENGE + reason.
+> You are a fresh-context verifier auditing a delivery report. You have no access to the implementation conversation and must not seek it. Read ONLY these three inputs: (1) the DoD, (2) the draft report, (3) `<S>/evidence.md` — never the implementation conversation or the code history. Challenge by default: for every row marked VERIFIED, look up its `evidence.md` entry; CHALLENGE the row if no entry exists, or if the quoted output does not actually demonstrate the criterion (wrong target, mock data, missing assertion). Also flag hedged wording on rows whose ledger evidence is adequate. Return one line per DoD row: CONFIRM or CHALLENGE + reason.
+
+Before dispatching, replace `<S>` with the resolved build state folder (`$S`).
 
 **Reconciliation rule:** every CHALLENGE must be resolved before delivery — either run the real check now and append the ledger entry (row stays VERIFIED with the new evidence), or demote the row to IMPLEMENTED-NOT-VERIFIED. Never ship a challenged row as VERIFIED on the original claim. If you disagree with a challenge, the disagreement and the verifier's verdict are logged in the report — the reader sees both, you don't silently override.
 
@@ -219,9 +265,9 @@ The draft report never ships unaudited. Self-critique is weaker than fresh eyes:
 
 ## Step 8 — Deliver the artifacts
 
-Write to the report location (default `.build-it-reports/`, never the repo root):
-1. **The status report** (Step 6 format) at `.build-it-reports/report.md`.
-2. **The credentials artifact** — if any token, login, or credential was created this run, a separate file listing each (service, value, where used, how to rotate). Never bury credentials in report prose.
+Write to the report location (default `.do-it/build/reports/`, i.e. `$R`; never the repo root):
+1. **The status report** (Step 6 format, with its OKF frontmatter) at `.do-it/build/reports/report.md`.
+2. **The credentials artifact** — if any token, login, or credential was created this run, a separate file `.do-it/build/reports/CREDENTIALS.md` listing each (service, value, where used, how to rotate), with frontmatter `type: Credentials Notice` (title and description name the services, never a secret value). Never bury credentials in report prose. Before writing it, check it will not be committed: `git check-ignore -q "$R/CREDENTIALS.md"` must succeed; if it does not, add the reports folder to `.gitignore` first (a fresh project may not ignore `.do-it/build/reports/` yet).
 
 Tell the user the exact paths, then stop. Do not append a plan or "want me to continue?" — the turn-end gate forbids ending on a promise, and a finished run ends on the outcome.
 
