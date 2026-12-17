@@ -18,6 +18,7 @@ Minor release. build-it hides its `/build-it` slash command when the do-it condu
   `build-it` skill (iterate, launch, full-qa and chrome-cdp-control are untouched). Override with
   `IT_COMPANION_MENU=show|hide`.
 - `hooks/tests/menu-visibility.test.mjs` (MV-01..MV-10), run by `hooks/tests/run-tests.sh`.
+- **Whole-repo installs.** When a marketplace installs the whole repo (the do-it `devotts` marketplace does), the plugin root is the repo root and the loaded skill is the root `SKILL.md`. A repo-root `hooks/hooks.json` now registers the same script, and the hook also toggles the root `SKILL.md` when its `name` matches. Checked in real sessions: hidden while do-it is enabled, restored after it is disabled.
 
 ## [4.2.0] — 2026-11-07
 
