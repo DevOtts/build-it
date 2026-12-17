@@ -21,8 +21,8 @@ function makeDoc(overrides = {}) {
           { id: 'ST-01', title: 'Schema', status: 'verified', blocked_on: null,
             evidence: '.taskstate/results/ST-01.md', owner: 'build-it:sonnet',
             updated_at: '2026-10-15T13:40:00Z', note: null },
-          { id: 'ST-03', title: 'Hook point', status: 'blocked', blocked_on: 'owner: Fernando decides',
-            evidence: null, owner: 'Fernando', updated_at: '2026-10-15T13:55:00Z', note: null },
+          { id: 'ST-03', title: 'Hook point', status: 'blocked', blocked_on: 'owner: Maintainer decides',
+            evidence: null, owner: 'Maintainer', updated_at: '2026-10-15T13:55:00Z', note: null },
         ],
       },
     ],
@@ -48,7 +48,7 @@ function makeView(overrides = {}) {
     closed: false,
     counts: { 'not-started': 0, 'in-progress': 0, blocked: 1, done: 0, verified: 1 },
     total: 2,
-    blocked_list: [{ id: 'ST-03', title: 'Hook point', blocked_on: 'owner: Fernando decides' }],
+    blocked_list: [{ id: 'ST-03', title: 'Hook point', blocked_on: 'owner: Maintainer decides' }],
     stale: false,
     ...overrides,
   };
@@ -105,7 +105,7 @@ test('ST-06 Closed line appears only when view.closed', () => {
 
 test('ST-06 blocked section lists blocked_on', () => {
   const out = renderStatusMd(makeDoc(), makeView());
-  assert.match(out, /## Blocked\n\n- ST-03 Hook point — blocked on: owner: Fernando decides/);
+  assert.match(out, /## Blocked\n\n- ST-03 Hook point — blocked on: owner: Maintainer decides/);
 });
 
 test('ST-06 blocked section says None when nothing is blocked', () => {
@@ -132,7 +132,7 @@ test('ST-06 newlines in cells are flattened to spaces', () => {
 test('ST-06 task with evidence shows the path in backticks; without shows dash', () => {
   const out = renderStatusMd(makeDoc(), makeView());
   assert.ok(out.includes('| ST-01 | Schema | verified | `.taskstate/results/ST-01.md` | build-it:sonnet | 2026-10-15T13:40:00Z |'));
-  assert.ok(out.includes('| ST-03 | Hook point | blocked | — | Fernando | 2026-10-15T13:55:00Z |'));
+  assert.ok(out.includes('| ST-03 | Hook point | blocked | — | Maintainer | 2026-10-15T13:55:00Z |'));
 });
 
 test('ST-06 wave heading and per-wave table are rendered', () => {

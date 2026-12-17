@@ -13,9 +13,10 @@ import { fileURLToPath } from 'node:url';
 import { migrate } from '../../plugins/build-it/scripts/status/status-migrate.mjs';
 
 const CLI = fileURLToPath(new URL('../../plugins/build-it/scripts/status/status-migrate.mjs', import.meta.url));
-const DOIT = '<workspace>/do-it';
-const DOIT_STATUS = `${DOIT}/delivery/STATUS.md`;
-const LENS_STATUS = '<workspace>/ACME/docs/implementations/lens-data-honesty/delivery/STATUS.md';
+// Real-board cases are opt-in: set BUILD_IT_REAL_ROOT to a do-it checkout. Unset, they skip, so no test reads a
+// real project by default.
+const DOIT = process.env.BUILD_IT_REAL_ROOT || null;
+const DOIT_STATUS = DOIT ? path.join(DOIT, 'delivery', 'STATUS.md') : null;
 
 const mk = () => fs.mkdtempSync(path.join(os.tmpdir(), 'st07-'));
 // Layout: <root>/docs/implementations/<impl>/{status.json, delivery/STATUS.md}; status.json's folder
@@ -45,8 +46,7 @@ function fixture(srcStatus, { impl, copyEvidenceFrom = null, skip = [] } = {}) {
 const cli = (args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
 const allTasks = (doc) => doc.waves.flatMap((w) => w.tasks);
 
-const doitIt = fs.existsSync(DOIT_STATUS) ? test : test.skip;
-const lensIt = fs.existsSync(LENS_STATUS) ? test : test.skip;
+const doitIt = DOIT_STATUS && fs.existsSync(DOIT_STATUS) ? test : test.skip;
 
 doitIt('AT-20 / T-B-19 do-it STATUS.md', () => {
   // (a) evidence copied: everything that references an existing log keeps its status.
@@ -111,26 +111,6 @@ doitIt('AT-20 / T-B-19 do-it STATUS.md: every unevidenced VERIFIED is downgraded
   assert.equal(report.unparsed.length, 0);
 });
 
-lensIt('AT-21 lens-data-honesty', () => {
-  const fx = fixture(LENS_STATUS, { impl: 'lens-data-honesty' });
-  const out = fx.out;
-  const r = cli(['--from', path.join(fx.dir, 'STATUS.md'), '--out', out, '--impl', 'lens-data-honesty']);
-  assert.equal(r.status, 0, r.stderr);
-  const doc = JSON.parse(fs.readFileSync(out, 'utf8'));
-  const tasks = allTasks(doc);
-  assert.equal(tasks.length, 21);
-  assert.equal(doc.approximate, true);
-  const blocked = tasks.filter((t) => t.status === 'blocked').map((t) => t.id).sort();
-  assert.deepEqual(blocked, ['LDH-01', 'LDH-02', 'LDH-03', 'LDH-21']);
-  for (const t of tasks.filter((x) => x.status === 'blocked')) assert.match(t.blocked_on, /^owner-gated/i);
-  assert.match(tasks.find((t) => t.id === 'LDH-02').blocked_on, /names the project/);
-  assert.equal(tasks.filter((t) => t.status === 'not-started').length, 17);
-  assert.equal(doc.history.length, 4); // only the four blocked rows moved off not-started
-  assert.deepEqual(doc.waves.map((w) => w.id), ['W0', 'W1', 'W2', 'W3']);
-  assert.match(r.stdout, /tasks found: 21/);
-  assert.match(r.stdout, /unparsed rows: 0/);
-});
-
 const SYN = `# STATUS: synthetic
 
 | Wave | Status | Disposition | Task | ID | Extra |
@@ -139,7 +119,7 @@ const SYN = `# STATUS: synthetic
 | W1 | in-progress | | Beta | A-2 | y |
 | W1 | IMPLEMENTED-NOT-VERIFIED | log .taskstate/ok.md | Gamma | A-3 | z |
 | W1 | OWNER-GATED-WEIRD | | Delta | A-4 | z |
-| W1 | NOT-STARTED | **Owner-gated**: Fernando | Eps | A-5 | z |
+| W1 | NOT-STARTED | **Owner-gated**: the owner | Eps | A-5 | z |
 |  | NOT-STARTED | | no id here |  | z |
 
 ## Residuals
@@ -163,7 +143,7 @@ test('synthetic: column order shuffled still parses', () => {
   assert.equal(byId['A-2'].status, 'in-progress');
   assert.equal(byId['A-3'].status, 'done');
   assert.equal(byId['A-5'].status, 'blocked');
-  assert.match(byId['A-5'].blocked_on, /^Owner-gated: Fernando/);
+  assert.match(byId['A-5'].blocked_on, /^Owner-gated: the owner/);
   assert.deepEqual(doc.waves.map((w) => w.id), ['W2', 'W1']);
   assert.equal(report.downgrades.length, 0);
   assert.equal(doc.pieces.find((p) => p.piece === 'Alpha').whats_left, 'Nothing');

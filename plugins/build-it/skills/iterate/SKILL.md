@@ -76,7 +76,7 @@ Depending on the task type, pick the right verification method:
 
 Always collect **concrete evidence** — a response body, a row count, a status value. "It should work" is not evidence.
 
-**Evidence ledger:** append every test result to `.taskstate/evidence.md` the moment it happens (timestamp · command · quoted output · verdict), not just at report time. The conductor's claim gate and verifier read that ledger; a result that isn't in it doesn't exist.
+**Evidence ledger:** append every test result to `.do-it/build/state/evidence.md` the moment it happens (timestamp · command · quoted output · verdict), not just at report time. The conductor's claim gate and verifier read that ledger; a result that isn't in it doesn't exist. Under `/build-it` use the conductor's state folder `$S` from the handoff. Standalone: projects not yet migrated keep their old folder (e.g. `.taskstate/`) until `do-it migrate`; the scripts pick the right one (`DO_IT_PROJECT_DIR="<the session's project directory>" node "${CLAUDE_PLUGIN_ROOT}/scripts/where.mjs" state` prints it).
 
 **Subagent use:** For parallel test runs (e.g., testing 5 endpoints at once), spawn one general-purpose subagent per group of related tests.
 
@@ -119,7 +119,7 @@ Where the host lets you set a subagent's model, route by task shape per the cano
 - `Explore` reads, file sweeps, parallel test runs → **cheap** tier.
 - Well-specified multi-file fixes against exact instructions → **mid** tier.
 - Skeptic/adversarial-verify and `Plan` subagents → **the session model, never downgraded**.
-- Default = inherit the session model when unsure; **escalate on struggle** — a lower-tier subagent that fails the delegation gate after one corrected re-dispatch, or thrashes, gets its slice re-run one tier up. When running under `/build-it`, log every tier choice and escalation to `.taskstate/run-memory.md`; standalone, note them in the RESULT summary.
+- Default = inherit the session model when unsure; **escalate on struggle** — a lower-tier subagent that fails the delegation gate after one corrected re-dispatch, or thrashes, gets its slice re-run one tier up. When running under `/build-it`, log every tier choice and escalation to `.do-it/build/state/run-memory.md`; standalone, note them in the RESULT summary.
 
 ### What to keep for yourself
 

@@ -18,3 +18,7 @@ FABLE-IT-REPORT.md
 
 # Private research — contains personal information, never publish
 docs/research/v3-research/
+
+# one-home (build-it 4.4.0): build state and reports
+.do-it/build/state/
+.do-it/build/reports/

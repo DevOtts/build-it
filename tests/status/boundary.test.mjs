@@ -100,8 +100,8 @@ test('AT-22 build-it run on a 3-task fixture', () => {
     boundary('start', id); order.push([id, 'in-progress']);
     assert.equal(fx.task(id).owner, 'build-it:sonnet');
     if (id === 'T-2') {
-      boundary('block', id, { '<who/what>': 'owner: Fernando picks the API key' }); order.push([id, 'blocked']);
-      assert.equal(fx.task(id).blocked_on, 'owner: Fernando picks the API key');
+      boundary('block', id, { '<who/what>': 'owner: Maintainer picks the API key' }); order.push([id, 'blocked']);
+      assert.equal(fx.task(id).blocked_on, 'owner: Maintainer picks the API key');
       boundary('unblock', id); order.push([id, 'in-progress']);
       assert.equal(fx.task(id).blocked_on, null);
     }

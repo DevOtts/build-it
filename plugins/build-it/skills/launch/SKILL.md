@@ -18,9 +18,9 @@ You are an autonomous project orchestrator. When the user invokes `/launch`, you
 ## Invocation modes
 
 - **Interactive (default)** — a human ran `/launch` directly. The approval gates in Phase 2 and Phase 4.2 present recommendations and WAIT.
-- **Unattended** — invoked by the `/build-it` conductor (always) or explicitly flagged `unattended`. Every approval gate becomes **recommend, log, proceed**: write the recommendation and the chosen option to `.taskstate/decisions.md` (the shared decision contract), state it in one line, and continue without asking. An unattended run must reach Phase 4.3 with zero turns spent waiting on a human.
+- **Unattended** — invoked by the `/build-it` conductor (always) or explicitly flagged `unattended`. Every approval gate becomes **recommend, log, proceed**: write the recommendation and the chosen option to `.do-it/build/state/decisions.md` (the shared decision contract), state it in one line, and continue without asking. An unattended run must reach Phase 4.3 with zero turns spent waiting on a human.
 
-**State location rule (D9, stated once — this is the only statement):** all run state — features, progress, breakdowns, decisions, evidence, memory — lives in `.taskstate/` at the workspace root, versioned per project (e.g. `features-v3.json`). `.claude/` is reserved for hooks and evals that must live there (it also triggers extra permission prompts in VS Code). Every later mention of those files defers to this rule.
+**State location rule (D9, stated once — this is the only statement):** all run state — features, progress, breakdowns, decisions, evidence, memory — lives in the build state folder `.do-it/build/state/` of the current checkout (a git worktree has its own), versioned per project (e.g. `features-v3.json`). Under `/build-it`, `STATE_DIR` is the conductor's `$S` from the handoff; standalone, resolve it once from the directory the work happens in: `STATE_DIR=$(DO_IT_PROJECT_DIR="<the session's project directory>" node "${CLAUDE_PLUGIN_ROOT}/scripts/where.mjs" state)` (absolute path); every `.do-it/build/state/` path in this skill means `$STATE_DIR`, and `[STATE_DIR]` in the templates below is filled with it. Projects not yet migrated keep their old folder (e.g. `.taskstate/`) until `do-it migrate`; the scripts pick the right one. Markdown state other agents read later (`decisions.md`, `evidence.md`) starts with the OKF frontmatter block the `/build-it` conductor defines (`type: Decision Log`, `type: Evidence Ledger`). `.claude/` is reserved for hooks and evals that must live there (it also triggers extra permission prompts in VS Code). Every later mention of those files defers to this rule.
 
 ---
 
@@ -65,8 +65,8 @@ CHECK: ~/.claude/mcp.json                    → What MCPs are globally configur
 CHECK: .claude/settings.json                 → Project-level MCPs and hooks?
 CHECK: ~/.claude/settings.json               → Global hooks?
 CHECK: ~/.claude/skills/ and project skills  → What skills are available?
-CHECK: .taskstate/features-*.json            → Existing feature tracking? (use latest by version)
-CHECK: .taskstate/progress-*.md              → Existing progress tracking? (use latest by version)
+CHECK: .do-it/build/state/features-*.json            → Existing feature tracking? (use latest by version)
+CHECK: .do-it/build/state/progress-*.md              → Existing progress tracking? (use latest by version)
 CHECK: init.sh or similar                    → Existing environment setup?
 CHECK: package.json / go.mod / Cargo.toml    → Tech stack and package manager?
 CHECK: playwright.config.* or similar        → Testing infrastructure?
@@ -87,8 +87,8 @@ Present a summary table:
 | MCPs               | ✓ / ✗  | [list configured MCPs]           |
 | Hooks              | ✓ / ✗  | [list configured hooks]          |
 | Skills             | ✓ / ✗  | [list available skills]          |
-| Feature tracking   | ✓ / ✗  | .taskstate/features-*.json       |
-| Progress tracking  | ✓ / ✗  | .taskstate/progress-*.md         |
+| Feature tracking   | ✓ / ✗  | .do-it/build/state/features-*.json       |
+| Progress tracking  | ✓ / ✗  | .do-it/build/state/progress-*.md         |
 | Init script        | ✓ / ✗  | init.sh exists/missing           |
 | Testing infra      | ✓ / ✗  | Playwright/Jest/Vitest config    |
 | Pre-commit hooks   | ✓ / ✗  | husky/lint-staged/etc.           |
@@ -100,7 +100,7 @@ Present a summary table:
 
 ## Phase 2 — RECOMMEND
 
-Present the recommendations. **Direct human invocation: wait for approval before proceeding to Phase 3. Unattended: do not emit an approval question — log the recommendation + chosen approach to `.taskstate/decisions.md` and proceed straight to Phase 3.**
+Present the recommendations. **Direct human invocation: wait for approval before proceeding to Phase 3. Unattended: do not emit an approval question — log the recommendation + chosen approach to `.do-it/build/state/decisions.md` and proceed straight to Phase 3.**
 
 ### 2.1 Approach Recommendation
 
@@ -318,7 +318,7 @@ Format your recommendation as:
 - [Role 2]: [responsibility] (tier: …)
 - ...
 
-Tiers come from the **delegation routing rule** — the canonical table in `../references/model-tiers.md` §2–3 (relative to this skill's base directory; ships with the plugin — reference it; never copy it). Gates: default = inherit the session model when unsure; never downgrade the verifier, anything writing to `decisions.md`, or a packet locking an interface others consume; escalate on struggle rather than pre-paying — a lower-tier worker that fails its contract after one corrected re-dispatch, or thrashes, is re-run one tier up; log each tier choice, reason, and escalation to `.taskstate/run-memory.md`.
+Tiers come from the **delegation routing rule** — the canonical table in `../references/model-tiers.md` §2–3 (relative to this skill's base directory; ships with the plugin — reference it; never copy it). Gates: default = inherit the session model when unsure; never downgrade the verifier, anything writing to `decisions.md`, or a packet locking an interface others consume; escalate on struggle rather than pre-paying — a lower-tier worker that fails its contract after one corrected re-dispatch, or thrashes, is re-run one tier up; log each tier choice, reason, and escalation to `.do-it/build/state/run-memory.md`.
 
 ### Tooling Changes
 - [ ] [Install/configure X — reason]
@@ -336,7 +336,7 @@ Tiers come from the **delegation routing rule** — the canonical table in `../r
 Approve this plan to proceed with setup.
 ```
 
-(Unattended: replace the closing line with "Proceeding — plan logged to `.taskstate/decisions.md`.")
+(Unattended: replace the closing line with "Proceeding — plan logged to `.do-it/build/state/decisions.md`.")
 
 ---
 
@@ -376,7 +376,7 @@ Rules:
 - Group by logical area for team assignment
 - Each feature must have a clear test criterion
 
-Save to `.taskstate/features-[version].json` (per the state location rule).
+Save to `.do-it/build/state/features-[version].json` (per the state location rule).
 
 ### 3.2 Create progress.md
 
@@ -386,7 +386,7 @@ Save to `.taskstate/features-[version].json` (per the state location rule).
 ## Status
 - **Project:** [name]
 - **Started:** [date]
-- **Features file:** [absolute path to .taskstate/features-*.json]
+- **Features file:** [absolute path to .do-it/build/state/features-*.json]
 - **Features:** 0 / [N] completed
 - **Last session:** none
 - **Current blocker:** none
@@ -395,7 +395,7 @@ Save to `.taskstate/features-[version].json` (per the state location rule).
 <!-- Each session adds an entry here -->
 ```
 
-Save to `.taskstate/progress-[version].md` (per the state location rule).
+Save to `.do-it/build/state/progress-[version].md` (per the state location rule).
 
 ### 3.3 Create init.sh
 
@@ -497,7 +497,7 @@ Add to `.claude/settings.json` (create if needed):
         "hooks": [
           {
             "type": "prompt",
-            "prompt": "Check: 1) Has .taskstate/features-[version].json been updated with current progress? 2) Has .taskstate/progress-[version].md been updated? 3) Was the last completed feature committed to git? If any are missing, respond with {\"ok\": false, \"reason\": \"describe what's missing\"}."
+            "prompt": "Check: 1) Has .do-it/build/state/features-[version].json been updated with current progress? 2) Has .do-it/build/state/progress-[version].md been updated? 3) Was the last completed feature committed to git? If any are missing, respond with {\"ok\": false, \"reason\": \"describe what's missing\"}."
           }
         ]
       }
@@ -519,7 +519,7 @@ Add to `.claude/settings.json` (create if needed):
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'CONTEXT REMINDER: Read [ABSOLUTE_PATH]/.taskstate/features-[version].json for feature status. Read [ABSOLUTE_PATH]/.taskstate/progress-[version].md for current state. Pick the next FAILING feature and work on it. Commit after completing each feature.'"
+            "command": "echo 'CONTEXT REMINDER: Read [STATE_DIR]/features-[version].json for feature status. Read [STATE_DIR]/progress-[version].md for current state. Pick the next FAILING feature and work on it. Commit after completing each feature.'"
           }
         ]
       }
@@ -528,7 +528,7 @@ Add to `.claude/settings.json` (create if needed):
 }
 ```
 
-**Note:** Replace `[ABSOLUTE_PATH]` with the actual absolute path to the workspace root and `[version]` with the project version (e.g. `v3`). Use absolute paths in the SessionStart hook so it works regardless of working directory.
+**Note:** Replace `[STATE_DIR]` with the resolved absolute build state folder (state location rule) and `[version]` with the project version (e.g. `v3`). Use absolute paths in the SessionStart hook so it works regardless of working directory.
 
 If the task involves UI, add TaskCompleted and Playwright-aware Stop hooks:
 
@@ -570,8 +570,8 @@ Template:
 
 ## Quick Start
 - Run `./init.sh` to set up the environment
-- Read `.taskstate/features-[version].json` for feature list and status
-- Read `.taskstate/progress-[version].md` for current state
+- Read `.do-it/build/state/features-[version].json` for feature list and status
+- Read `.do-it/build/state/progress-[version].md` for current state
 - Read `[path to PRD]` for the full specification
 
 ## Rules
@@ -579,7 +579,7 @@ Template:
 - Implement the feature, then verify it works
 - Commit after each completed feature with a descriptive message
 - Update progress.md and features.json after each feature
-- A feature's status may move to "pass" only with tool-result evidence from this session (test output, response body, screenshot) appended to `.taskstate/evidence.md` — "should work" is not evidence
+- A feature's status may move to "pass" only with tool-result evidence from this session (test output, response body, screenshot) appended to `.do-it/build/state/evidence.md` — "should work" is not evidence
 - No unrequested refactors, no speculative abstractions — build the feature the spec asks for, nothing past it
 - If you encounter something surprising, note it here
 
@@ -641,8 +641,8 @@ Each sub-agent should:
 Create an agent team for [project name].
 
 Specification: Read [PRD path]
-Feature tracking: Read [ABSOLUTE_PATH]/.taskstate/features-[version].json
-Progress: Read [ABSOLUTE_PATH]/.taskstate/progress-[version].md
+Feature tracking: Read [STATE_DIR]/features-[version].json
+Progress: Read [STATE_DIR]/progress-[version].md
 
 Team:
 [For each role from the recommendation:]
@@ -653,9 +653,9 @@ Rules:
 - [Role A] and [Role B] work in parallel on independent features
 - No unrequested refactors, no speculative abstractions — build what the feature spec asks, nothing past it
 - [QA Role] tests every feature after implementation on mobile (375x667) and desktop (1280x720)
-- features.json moves to "pass" only when QA confirms with tool-result evidence appended to .taskstate/evidence.md — "should work" is not evidence
+- features.json moves to "pass" only when QA confirms with tool-result evidence appended to .do-it/build/state/evidence.md — "should work" is not evidence
 - Commit after each completed feature with descriptive messages
-- Update .taskstate/progress-[version].md after each feature
+- Update .do-it/build/state/progress-[version].md after each feature
 
 [If domain skill exists:]
 - Follow the [skill name] skill at [path]
@@ -672,14 +672,14 @@ Rules:
 
 ```
 Read the specification at [PRD path].
-Read the feature list at [ABSOLUTE_PATH]/.taskstate/features-[version].json.
+Read the feature list at [STATE_DIR]/features-[version].json.
 Run ./init.sh to set up the environment.
 
 Work through features in priority order (respect depends_on chains).
 No unrequested refactors — implement the feature as specified, nothing past it.
 After each feature:
 1. Verify it works [with Playwright if UI task]
-2. Update features.json status to "pass" only with the verification's tool-result evidence appended to .taskstate/evidence.md
+2. Update features.json status to "pass" only with the verification's tool-result evidence appended to .do-it/build/state/evidence.md
 3. Update progress.md
 4. Commit with a descriptive message
 
@@ -693,7 +693,7 @@ Follow the [skill name] skill at [path] for implementation patterns.
 - "Ready to launch? I'll start with this prompt."
 - Or: "Here's the headless command if you want to run it in the background:"
 
-**Unattended:** do not ask. Log the composed prompt to `.taskstate/decisions.md` and go straight to 4.3.
+**Unattended:** do not ask. Log the composed prompt to `.do-it/build/state/decisions.md` and go straight to 4.3.
 
 ```bash
 claude -p "$(cat .claude/prompts/launch-[project].md)" \

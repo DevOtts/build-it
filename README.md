@@ -48,7 +48,7 @@
 
 
 > [!IMPORTANT]
-> **📛 v3.1.0 (2026-07-24) — fable-it is now build-it.** Same plugin, new name: what began as model-specific branding ("make your model behave like Fable") grew into the build stage of the *-it lifecycle — plan-it plans it, build-it builds it, review-it reviews it. GitHub redirects from `DevOtts/fable-it` stay in place, the old `/fable-it` trigger still routes here, and new runs write to `.build-it-reports/` (a legacy `.fable-it-reports/lessons.md` is still read).
+> **📛 v3.1.0 (2026-07-24) — fable-it is now build-it.** Same plugin, new name: what began as model-specific branding ("make your model behave like Fable") grew into the build stage of the *-it lifecycle — plan-it plans it, build-it builds it, review-it reviews it. GitHub redirects from `DevOtts/fable-it` stay in place, the old `/fable-it` trigger still routes here, and new runs write to `.build-it-reports/` (a legacy `.fable-it-reports/lessons.md` is still read). Since 4.4.0 that folder is `.do-it/build/reports/` — see [Where files go](#where-files-go).
 
 > [!IMPORTANT]
 > **🔒 v3.0.1 (2026-07-08) — safe parallel execution, now proven under contention.** A build-it run that fans out parallel *mutating* agents — or shares a repo with another session — is now safe **by construction**: an atomic run lock ([G-INTERLOCK](plugins/build-it/skills/references/parallel-safety.md)), one `git worktree` per mutating lane (G-WORKTREE), and a merged-tree integration gate (G-INTEGRATE), hardened in v3.0.1 with TOCTOU-free lock acquire, timer heartbeats, dead-owner-only reclaim, and crash-leftover lane cleanup. Validated by two A/B rounds against v2.1.0: identical deliverable quality single-lane, and a 60/46 rubric win on an adversarial parallel run — v2's failure mode (confident false completion with leftover worktrees) is structurally eliminated. Details in the [CHANGELOG](CHANGELOG.md).
@@ -68,7 +68,7 @@ That's *behavior*, not IQ — and behavior transfers. build-it v2 encodes that b
 
 **What v2 adds:** a 5-gate catalog replacing posture prose (turn-end, claim, state-change, phase-boundary, delegation) · an evidence ledger that makes `VERIFIED` a lookup, not a vibe · a fresh-context verifier that audits every report before it ships · a model-adaptive posture applied at Step 0 · cost-aware delegation routing · optional [hardened-mode hooks](plugins/build-it/hooks/README.md) (opt-in, fail-open) that mechanically block promise-endings and evidence-free VERIFIED rows on Claude Code.
 
-**What v3 adds:** three gates that make parallel and multi-session runs safe **by construction** — an atomic `.taskstate/RUNLOCK` interlock (two runs can never co-mutate one tree), per-lane `git worktree` isolation for every mutating subagent, and a merged-tree integration gate so a slice that's green in isolation but breaks the build is reopened, not accepted. The full protocol lives in [`parallel-safety.md`](plugins/build-it/skills/references/parallel-safety.md).
+**What v3 adds:** three gates that make parallel and multi-session runs safe **by construction** — an atomic `RUNLOCK` interlock (in the build state folder, `.do-it/build/state/` since 4.4.0) (two runs can never co-mutate one tree), per-lane `git worktree` isolation for every mutating subagent, and a merged-tree integration gate so a slice that's green in isolation but breaks the build is reopened, not accepted. The full protocol lives in [`parallel-safety.md`](plugins/build-it/skills/references/parallel-safety.md).
 
 ## The honest claim
 
@@ -222,7 +222,18 @@ To invoke it explicitly (plugin skills are namespaced by the plugin name):
   4. ShopifyRenderer shows details for a clicked item
 ```
 
-Only two things are required: the **goal** and a **numbered DoD**. Everything else has a sensible default — credentials, tooling inferred from the DoD, parallelism, report location. The status report and any credentials artifact are written to `.build-it-reports/` at the workspace root (not the repo root), so the run leaves a clean tree behind — `.gitignore` that one folder if you'd rather not track it. It's built to run unattended: a long silence means it's working, not stuck.
+Only two things are required: the **goal** and a **numbered DoD**. Everything else has a sensible default — credentials, tooling inferred from the DoD, parallelism, report location. The status report and any credentials artifact are written to `.do-it/build/reports/` (not the repo root), so the run leaves a clean tree behind — `.gitignore` that one folder if you'd rather not track it. It's built to run unattended: a long silence means it's working, not stuck.
+
+### Where files go
+
+Since 4.4.0 build-it keeps everything under the project's one `.do-it/` home, shared with the rest of the *-it family (do-it one-home layout):
+
+| Folder | What | Scope |
+|---|---|---|
+| `.do-it/build/state/` | run state: `evidence.md`, `decisions.md`, `dod.md`, `grounding.md`, `run-memory.md`, `progress-*`, `features-*`, `RUNLOCK`, `hooks.log`, `results/` | per checkout: a run in a git worktree keeps its own, so parallel runs never mix evidence or share a lock |
+| `.do-it/build/reports/` | `REPORT-<run-slug>.md`, `CREDENTIALS-<run-slug>.md` (one per run), `lessons.md` (one section appended per run) | the main checkout, shared by its worktrees: per-run names keep parallel runs apart |
+
+Projects not yet migrated keep their old folder (`.taskstate/`, `.build-it-reports/`) until `do-it migrate`; the scripts pick the right one and say `legacy folder … in use — run do-it migrate`. A `RUNLOCK` in either the old or the new folder blocks a second run. `.fable-it-reports/` (pre-v3.1.0) is only read, never written. `node plugins/build-it/scripts/where.mjs` prints the folders a run in the current directory would use. When build-it first creates `.do-it/build/reports/` in a project whose `.gitignore` does not cover it, it prints the one line to add (`.do-it/build/reports/`); it never edits `.gitignore`. The reports, the ledger, decisions and the DoD carry OKF v0.3 frontmatter (`type: Build Report`, `Evidence Ledger`, …) so other tools can index them.
 
 ## What's bundled
 

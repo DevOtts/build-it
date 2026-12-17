@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // real-verify.mjs - runs the 42 binding status cases (AT-01..AT-22, T-B-01..T-B-20) against REAL artifacts:
 // a fresh git clone of the real do-it repo (its committed harness-status-tracking board, its real
-// delivery/STATUS.md and delivery/epics), the real lens-data-honesty STATUS.md from ACME, the real plan-it
+// delivery/STATUS.md and delivery/epics), a second real project's STATUS.md with owner-gated rows, the real plan-it
 // scripts, the installed doit-status mod, real child processes (concurrent writers, SIGKILL mid-write) and a
 // real review-it report. Nothing is written to the source repos: every mutation happens in the clone.
 //
 // Not part of `node --test tests/status/` (it needs the local repos). Run:
 //   node tests/status/real/real-verify.mjs --doit <do-it checkout> --planit <plan-it scripts dir> \
-//     --lens <lens STATUS.md> --out <dir> [--verdict <review-it checkpoint report>] \
+//     --board2 <second project's STATUS.md> --out <dir> [--verdict <review-it checkpoint report>] \
 //     [--verdict-plain <review-it report without checkpoint lines>] [--only CASE,CASE]
 // Exit 0 when every case it ran passed, 1 otherwise. Authored by DevOtts (https://github.com/DevOtts).
 import fs from 'node:fs';
@@ -25,7 +25,7 @@ const lib = await import(pathToFileURL(path.join(SCRIPTS, 'status-lib.mjs')).hre
 
 const A = {};
 for (let i = 2; i < process.argv.length; i++) { const k = process.argv[i]; if (k.startsWith('--')) A[k.slice(2)] = process.argv[++i]; }
-for (const k of ['doit', 'planit', 'lens', 'out']) if (!A[k]) { console.error(`--${k} is required`); process.exit(2); }
+for (const k of ['doit', 'planit', 'board2', 'out']) if (!A[k]) { console.error(`--${k} is required`); process.exit(2); }
 const OUT = path.resolve(A.out);
 fs.mkdirSync(OUT, { recursive: true });
 const ONLY = A.only ? new Set(A.only.split(',')) : null;
@@ -197,8 +197,8 @@ await group('G03-roles-real-dogfood-board', ['AT-07', 'T-B-07', 'AT-11', 'AT-16'
   const at07 = check(r7.code !== 0 && /role build-it may not set status verified/.test(r7.err), 'build-it asking for verified: refused by the role check') & check(Buffer.compare(fs.readFileSync(BOARD), b0) === 0, 'byte-identical');
   const r11 = w(['set', 'ST-05', '--status', 'blocked', '--by', 'build-it']);
   let at11 = check(r11.code !== 0 && /blocked requires --blocked-on/.test(r11.err), 'blocked with no blocked_on: refused') & check(Buffer.compare(fs.readFileSync(BOARD), b0) === 0, 'byte-identical');
-  const r11b = w(['set', 'ST-05', '--status', 'blocked', '--blocked-on', 'owner: Fernando wires conclude-it', '--by', 'build-it']);
-  at11 = check(r11b.code === 0 && task('ST-05').blocked_on === 'owner: Fernando wires conclude-it', 'blocked with blocked_on: accepted') && at11;
+  const r11b = w(['set', 'ST-05', '--status', 'blocked', '--blocked-on', 'owner: the maintainer wires conclude-it', '--by', 'build-it']);
+  at11 = check(r11b.code === 0 && task('ST-05').blocked_on === 'owner: the maintainer wires conclude-it', 'blocked with blocked_on: accepted') && at11;
   const b1 = fs.readFileSync(BOARD);
   const r16 = w(['rename', 'ST-01', '--title', 'Renamed', '--by', 'plan-it']);
   const r16b = w(['remove', 'ST-01', '--by', 'plan-it']);
@@ -381,7 +381,7 @@ await group('G08-validator-mod-real-board', ['AT-12', 'T-B-11', 'T-B-12', 'T-B-1
 });
 
 // ---------- G-percent: the formula on real boards ----------
-await group('G09-percent-real-boards', ['AT-17', 'AT-18', 'T-B-02', 'AT-19', 'T-B-01', 'T-B-03'], 'committed dogfood board; real do-it delivery/STATUS.md migrated; real lens-data-honesty STATUS.md migrated; real plan-it board emptied by plan-it remove; real board in a 4-status mix via the writer + real review-it verdict', async () => {
+await group('G09-percent-real-boards', ['AT-17', 'AT-18', 'T-B-02', 'AT-19', 'T-B-01', 'T-B-03'], 'committed dogfood board; real do-it delivery/STATUS.md migrated; second real STATUS.md migrated; real plan-it board emptied by plan-it remove; real board in a 4-status mix via the writer + real review-it verdict', async () => {
   const show = (label, file) => {
     const v = lib.loadView(file);
     const ms = mod.readStatus(path.dirname(path.dirname(file)), path.basename(path.dirname(file)));
@@ -397,12 +397,12 @@ await group('G09-percent-real-boards', ['AT-17', 'AT-18', 'T-B-02', 'AT-19', 'T-
   const mr = node([MIGRATE, '--from', path.join(CLONE, 'delivery/STATUS.md'), '--out', mOut, '--impl', 'delivery']);
   say(`$ status-migrate --from delivery/STATUS.md --out delivery/status.json --impl delivery -> exit ${mr.status}`);
   const dm = show('do-it delivery (migrated, 20 epics)', mOut);
-  const lensRoot = path.join(WORK, 'lens'); fs.mkdirSync(path.join(lensRoot, '.git'), { recursive: true });
-  const lensDir = path.join(lensRoot, 'docs/implementations/lens-data-honesty'); fs.mkdirSync(lensDir, { recursive: true });
-  const lr = node([MIGRATE, '--from', path.resolve(A.lens), '--out', path.join(lensDir, 'status.json'), '--impl', 'lens-data-honesty']);
-  say(`$ status-migrate --from <ACME>/docs/implementations/lens-data-honesty/delivery/STATUS.md (read only) -> exit ${lr.status}`);
-  const lm = show('lens-data-honesty (migrated, 21 tasks)', path.join(lensDir, 'status.json'));
-  res['T-B-03'] = check(lm.v.counts.blocked === 4 && lm.v.blocked_list.length === 4 && lm.v.percent === 0 && lm.f === 0, 'real owner-gated rows: 4 in the blocked list, contribute 0, shown separately');
+  const b2Root = path.join(WORK, 'board2'); fs.mkdirSync(path.join(b2Root, '.git'), { recursive: true });
+  const b2Dir = path.join(b2Root, 'docs/implementations/second-board'); fs.mkdirSync(b2Dir, { recursive: true });
+  const lr = node([MIGRATE, '--from', path.resolve(A.board2), '--out', path.join(b2Dir, 'status.json'), '--impl', 'second-board']);
+  say(`$ status-migrate --from <second project>/delivery/STATUS.md (read only) -> exit ${lr.status}`);
+  const lm = show('second board (migrated)', path.join(b2Dir, 'status.json'));
+  res['T-B-03'] = check(lm.v.counts.blocked > 0 && lm.v.blocked_list.length === lm.v.counts.blocked && lm.f === lib.percent(JSON.parse(fs.readFileSync(path.join(b2Dir, 'status.json'), 'utf8'))), 'real owner-gated rows: in the blocked list, contribute 0, shown separately');
   // T-B-01 mix on the real board: 1 verified (real review-it verdict), done, in-progress, not-started
   let mixOk = false;
   if (A.verdict && fs.existsSync(A.verdict)) {
@@ -438,7 +438,7 @@ await group('G09-percent-real-boards', ['AT-17', 'AT-18', 'T-B-02', 'AT-19', 'T-
 });
 
 // ---------- G-migration: real STATUS.md boards ----------
-await group('G10-migration-real-boards', ['AT-20', 'T-B-19', 'AT-21'], 'do-it delivery/STATUS.md (real, in the clone with its tracked .taskstate) and ACME lens-data-honesty delivery/STATUS.md (real, read only)', async () => {
+await group('G10-migration-real-boards', ['AT-20', 'T-B-19', 'AT-21'], 'do-it delivery/STATUS.md (real, in the clone with its tracked state folder) and a second project\'s delivery/STATUS.md (real, read only)', async () => {
   const src = path.join(CLONE, 'delivery/STATUS.md');
   const out = path.join(CLONE, 'delivery', 'status.json');
   const verifiedRows = (fs.readFileSync(src, 'utf8').match(/^\|[^\n]*\|\s*VERIFIED\s*\|/gm) || []).length;
@@ -460,18 +460,18 @@ await group('G10-migration-real-boards', ['AT-20', 'T-B-19', 'AT-21'], 'do-it de
   const downDone = doc.history.filter((h) => h.by === 'migration' && h.from === 'done' && h.to === 'in-progress').map((h) => h.task);
   say(`  unevidenced rows downgraded by the real run: ${downDone.join(', ') || 'none'} (done -> in-progress)`);
   const tb19 = at20 && pre16 && check(unev.every((t) => t.status !== 'verified'), 'no unevidenced row stays verified') && check(tasks.filter((t) => t.status === 'verified').every((t) => t.evidence && lib.checkEvidence(CLONE, path.dirname(out), t.evidence).ok), 'every row still verified has a real resolvable evidence file in the repo') && check(downDone.length > 0, 'the real unevidenced row was downgraded');
-  const lensRoot = path.join(WORK, 'lens2'); fs.mkdirSync(path.join(lensRoot, '.git'), { recursive: true });
-  const lensDir = path.join(lensRoot, 'docs/implementations/lens-data-honesty'); fs.mkdirSync(lensDir, { recursive: true });
-  const lsha = sha(path.resolve(A.lens));
-  const lr = node([MIGRATE, '--from', path.resolve(A.lens), '--out', path.join(lensDir, 'status.json'), '--impl', 'lens-data-honesty']);
-  say(`$ status-migrate --from ACME lens-data-honesty/delivery/STATUS.md -> exit ${lr.status}\n  ${lr.stdout.trim().split('\n').join('\n  ')}`);
-  const ld = JSON.parse(fs.readFileSync(path.join(lensDir, 'status.json'), 'utf8'));
+  const b2Root = path.join(WORK, 'board2-g10'); fs.mkdirSync(path.join(b2Root, '.git'), { recursive: true });
+  const b2Dir = path.join(b2Root, 'docs/implementations/second-board'); fs.mkdirSync(b2Dir, { recursive: true });
+  const lsha = sha(path.resolve(A.board2));
+  const lr = node([MIGRATE, '--from', path.resolve(A.board2), '--out', path.join(b2Dir, 'status.json'), '--impl', 'second-board']);
+  say(`$ status-migrate --from <second project>/delivery/STATUS.md -> exit ${lr.status}\n  ${lr.stdout.trim().split('\n').join('\n  ')}`);
+  const ld = JSON.parse(fs.readFileSync(path.join(b2Dir, 'status.json'), 'utf8'));
   const lt = ld.waves.flatMap((x) => x.tasks);
-  const gated = (fs.readFileSync(path.resolve(A.lens), 'utf8').match(/^\|[^\n]*owner-gated[^\n]*$/gim) || []).map((l) => (/\|\s*(LDH-\d+)/.exec(l) || [])[1]).filter(Boolean);
+  const gated = (fs.readFileSync(path.resolve(A.board2), 'utf8').match(/^\|[^\n]*owner-gated[^\n]*$/gim) || []).map((l) => (/\|\s*([A-Z][A-Z0-9]*-\d+)/.exec(l) || [])[1]).filter(Boolean);
   const blocked = lt.filter((t) => t.status === 'blocked');
   for (const t of blocked) say(`  ${t.id} blocked_on: ${t.blocked_on}`);
   say(`  rows with "owner-gated" in the source: ${gated.join(', ')}`);
-  const at21 = check(lr.status === 0 && lt.length === 21, '21 tasks') & check(blocked.length > 0 && gated.every((id) => blocked.some((t) => t.id === id)), 'every owner-gated row is blocked') & check(sha(path.resolve(A.lens)) === lsha, 'ACME source untouched (sha unchanged)');
+  const at21 = check(lr.status === 0 && lt.length > 0, `${lt.length} tasks`) & check(blocked.length > 0 && gated.every((id) => blocked.some((t) => t.id === id)), 'every owner-gated row is blocked') & check(sha(path.resolve(A.board2)) === lsha, 'second board source untouched (sha unchanged)');
   return { 'AT-20': !!at20, 'T-B-19': !!tb19, 'AT-21': !!at21 };
 });
 

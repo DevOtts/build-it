@@ -4,6 +4,62 @@ All notable changes to build-it (formerly fable-it) are documented here. The
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [4.4.0] — 2026-12-17
+
+Minor release. build-it adopts the do-it "one home" layout: run state and reports move under the project's
+`.do-it/` folder, and the Markdown it generates carries OKF v0.3 frontmatter.
+
+### Changed
+- Vendored resolver is do-it-paths 1.3.0 (JS and Python, re-copied byte-identical, sha256 pins updated). A5: `DO_IT_PROJECT_DIR`
+  yields to the repository `cwd` is in. The hooks and `where.mjs` no longer pass the host's project dir as the explicit
+  `project`; they hand it on as `DO_IT_PROJECT_DIR`, and only when it is a git checkout. The skills run `where.mjs` with
+  `DO_IT_PROJECT_DIR=<session dir>` instead of `--project`; `--project` stays for a repo the user named. Notices use
+  `stageNotice()`.
+- Run state moves from `.taskstate/` to `.do-it/build/state/` (`evidence.md`, `progress-*`, `features-*`, `dod.md`,
+  `decisions.md`, `grounding.md`, `run-memory.md`, `RUNLOCK`, `hooks.log`, `results/`, `ok.md`). It is per checkout:
+  a run in a git worktree keeps its own folder, so parallel runs never mix evidence or contend for one RUNLOCK.
+- Reports move from `.build-it-reports/` to `.do-it/build/reports/`, shared through the main checkout, so they are
+  named per run: `REPORT-<run-slug>.md` and `CREDENTIALS-<run-slug>.md` (run slug = the do-it run id, else
+  `<UTC YYYYMMDD-HHMM>-<goal words>`), and `lessons.md` gets one `## <date> · <run-slug>` section per run. Parallel
+  runs in separate worktrees never write the same file. evidence-lint lints every `REPORT-<run-slug>.md` (and a
+  pre-4.4.0 `report.md`). `.fable-it-reports/` stays read-only legacy.
+- `where.mjs reports --create` creates the reports folder; on first creation in a project whose `.gitignore` does not
+  cover it, it prints the one line to add. build-it never edits `.gitignore`. The credentials artifact is still checked
+  with `git check-ignore`; when not ignored it is written but never staged, and the line leads the report's next actions.
+- Projects not yet migrated keep their old folder until `do-it migrate`: the folder is chosen per directory, never per
+  file, so nothing is split; a `legacy folder <dir> in use — run do-it migrate` notice is printed (stderr). A RUNLOCK
+  in either the old or the new folder counts as held.
+- `turn-end-gate.py` and `evidence-lint.py` resolve their folders with the vendored resolver, anchored on the hook
+  input's `cwd` and the host's project dir. On any resolver error they fall back to `./.taskstate` and the
+  `.build-it-reports` path test and still exit 0. They skip OKF frontmatter in `dod.md` and `evidence.md` (frontmatter
+  words never count as evidence), never write bytecode next to themselves, and keep the legacy notice off stdout.
+- `status-write` / `status-migrate` accept evidence under `.do-it/build/state/` as well as `.taskstate/` (path
+  segments of the real path, so the `.taskstate` link `do-it migrate` leaves behind still validates).
+- SKILL.md prose (conductor, launch, iterate, full-qa, root SKILL.md, `parallel-safety.md`, `cdp-core.md`) names the
+  new folders, resolves them once at Step 2 with `where.mjs`, and fills the launch hook templates with `[STATE_DIR]`.
+  The credentials artifact is written only after `git check-ignore` confirms the reports folder is ignored.
+- `checkpoints.mjs` is unchanged: it reads `plan/READINESS.json`, which is not an old prefix.
+
+### Added
+- `plugins/build-it/lib/do-it-paths.mjs` and `plugins/build-it/hooks/do_it_paths.py`: the do-it-paths 1.0.0 resolver
+  (JS and Python port), vendored byte-identical from do-it `core/paths` (commit e83e1c5); `tests/paths/vectors.json`
+  and `tests/paths/vectors-runner.mjs` with it.
+- `plugins/build-it/scripts/where.mjs`: prints the active state and reports folders and the held RUNLOCK. The
+  conductor runs it once at run start with `--project <session project dir>` from the directory the run works in, which
+  is the anchor the hooks use, and hands the absolute `$S`/`$R` to subagents and the bundled skills.
+- OKF v0.3 frontmatter for the Markdown build-it generates: `Build Report`, `Lessons`, `Evidence Ledger`,
+  `Decision Log`, `Definition of Done`, `Credentials Notice`; run facts as `x-build-it-*` keys, `x-do-it-run` inside a
+  do-it run, `status` lifecycle only.
+- Public-repo hygiene: tests no longer name a person, an absolute home path or a private project. The real-board
+  migration cases in `tests/status/migrate.test.mjs` run only when `BUILD_IT_REAL_ROOT` points at a do-it checkout
+  (skipped otherwise); the private second-board case is removed; `tests/status/real/real-verify.mjs` takes
+  `--board2 <STATUS.md>` for its second real board instead of a named private project.
+- Tests: `tests/paths/paths.test.mjs` (sha256 pins of the vendored files, golden vectors on JS and on the Python port
+  the hooks import, where.mjs legacy/new/both/read-only/lock/worktree cases, where.mjs-vs-hook parity, `held_lock` in
+  Python), `tests/paths/one-home-gate.test.mjs`
+  (grep gate on old folders, OKF template checks), `tests/status/one-home.test.mjs`, and hook cases OH-* in
+  `hooks/tests/run-tests.sh`. `tests/lints/run-all.sh` now also runs the node suites.
+
 ## [4.3.1] — 2026-12-17
 
 Patch release. The helper skills are now also hidden from the `/` menu while the do-it conductor is installed.

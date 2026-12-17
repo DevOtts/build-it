@@ -8,7 +8,7 @@ file at session start and never carry their own copies — copies drift.
 
 Resolve, in this order, and use the result in every command:
 1. `CDP_URL` environment variable
-2. a CDP endpoint recorded in `.taskstate/grounding.md` or the test plan
+2. a CDP endpoint recorded in `.do-it/build/state/grounding.md` or the test plan
 3. the default: `http://localhost:9222` — this line is the default declaration, the only place the port is written
 
 App-under-test URLs resolve the same way: env (`APP_URL`/`APP_PORT`) → `grounding.md`
