@@ -135,3 +135,50 @@ test('OH-P9 the Python hooks import the vendored port from their own folder', ()
     assert.match(src, /except Exception:\n\s+_CTX\["state"\] = LEGACY_STATE/, f + ' falls back to the legacy folder');
   }
 });
+
+// The hooks anchor on (project = host project dir, cwd = hook input cwd); where.mjs run from the working directory
+// with --project <session project dir> must name the very folder the hooks read, or the gate checks the wrong DoD.
+function hookReads(stateDir, { cwd, project }) {
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.writeFileSync(path.join(stateDir, 'dod.md'), '- [ ] still open\n');
+  const t = path.join(TMP, `bi-oh-t-${process.pid}-${Math.random().toString(36).slice(2)}.jsonl`);
+  fs.writeFileSync(t, JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: "I'll finish it tomorrow." }] } }) + '\n');
+  const r = cp.spawnSync('python3', [path.join(HOOKS, 'turn-end-gate.py')], {
+    cwd, encoding: 'utf8', input: JSON.stringify({ transcript_path: t, cwd }),
+    env: cleanEnv({ CLAUDE_PROJECT_DIR: project, PYTHONDONTWRITEBYTECODE: '1' }),
+  });
+  fs.rmSync(t, { force: true });
+  return { blocked: /"decision": "block"/.test(r.stdout), logged: fs.existsSync(path.join(stateDir, 'hooks.log')), code: r.status };
+}
+
+test('OH-P10 where.mjs --project and the hooks resolve the same build state folder', (t) => {
+  if (cp.spawnSync('python3', ['--version']).status !== 0) { t.diagnostic('IMPLEMENTED-NOT-VERIFIED: python3 missing'); return; }
+  const root = fixture({ repos: ['ws/svc', 'main', 'plain'], worktrees: [{ repo: 'main', branch: 'lane', path: 'wt' }] });
+  const cases = [
+    { name: 'non-git workspace, cd into a nested repo', project: path.join(root, 'ws'), cwd: path.join(root, 'ws', 'svc') },
+    { name: 'worktree run, session opened in the main checkout', project: path.join(root, 'main'), cwd: path.join(root, 'wt') },
+    { name: 'plain repo', project: path.join(root, 'plain'), cwd: path.join(root, 'plain') },
+  ];
+  for (const c of cases) {
+    const s = where(c.cwd, ['state', '--project', c.project]).out;
+    assert.ok(s, c.name);
+    const h = hookReads(s, c);
+    assert.equal(h.code, 0, c.name);
+    assert.ok(h.blocked && h.logged, `${c.name}: the hook did not read ${s}`);
+  }
+});
+
+test('OH-P11 RUNLOCK held in either location: the Python port agrees (held_lock)', (t) => {
+  if (cp.spawnSync('python3', ['--version']).status !== 0) { t.diagnostic('IMPLEMENTED-NOT-VERIFIED: python3 missing'); return; }
+  const py = (cwd) => cp.spawnSync('python3', ['-I', '-B', '-c',
+    'import sys, json; sys.path.insert(0, sys.argv[1]); import do_it_paths as m; print(json.dumps(m.held_lock("build", "RUNLOCK", cwd=sys.argv[2], env={}, kind="state")))',
+    HOOKS, cwd], { encoding: 'utf8', env: cleanEnv() });
+  for (const loc of [null, '.taskstate/RUNLOCK', '.do-it/build/state/RUNLOCK']) {
+    const root = fixture({ repos: ['p'], files: loc ? { ['p/' + loc]: '{}\n' } : {} });
+    const p = path.join(root, 'p');
+    const r = py(p);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout), loc ? path.join(p, ...loc.split('/')) : null, String(loc));
+    assert.equal(js.heldLock('build', 'RUNLOCK', { cwd: p, env: {}, kind: 'state' }), loc ? path.join(p, ...loc.split('/')) : null);
+  }
+});
