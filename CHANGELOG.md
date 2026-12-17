@@ -4,6 +4,22 @@ All notable changes to build-it (formerly fable-it) are documented here. The
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [4.3.0] — 2026-12-17
+
+Minor release. build-it hides its `/build-it` slash command when the do-it conductor is installed.
+
+### Added
+- `SessionStart` hook `plugins/build-it/hooks/menu-visibility.mjs` (registered in
+  `plugins/build-it/hooks/hooks.json`). While the do-it conductor plugin is installed and enabled,
+  do-it already offers this stage as `/do-it:build-it`, so the hook sets `user-invocable: false` on the
+  installed `build-it` skill to keep the `/` menu free of a duplicate. Without do-it it keeps or restores
+  `user-invocable: true`, so standalone installs keep their command. It edits only the installed copy
+  under `<config>/plugins/cache/`, never a dev checkout, never fails the session, and toggles only the
+  `build-it` skill (iterate, launch, full-qa and chrome-cdp-control are untouched). Override with
+  `IT_COMPANION_MENU=show|hide`.
+- `hooks/tests/menu-visibility.test.mjs` (MV-01..MV-10), run by `hooks/tests/run-tests.sh`.
+- **Whole-repo installs.** When a marketplace installs the whole repo (the do-it `devotts` marketplace does), the plugin root is the repo root and the loaded skill is the root `SKILL.md`. A repo-root `hooks/hooks.json` now registers the same script, and the hook also toggles the root `SKILL.md` when its `name` matches. Checked in real sessions: hidden while do-it is enabled, restored after it is disabled.
+
 ## [4.2.0] — 2026-11-07
 
 Minor release. `status-write close` gets two behaviours from the do-it 1.1 epic A1 (A1-05, T-A1-06;
