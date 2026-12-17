@@ -10,6 +10,11 @@ Minor release. build-it adopts the do-it "one home" layout: run state and report
 `.do-it/` folder, and the Markdown it generates carries OKF v0.3 frontmatter.
 
 ### Changed
+- Vendored resolver is do-it-paths 1.3.0 (JS and Python, re-copied byte-identical, sha256 pins updated). A5: `DO_IT_PROJECT_DIR`
+  yields to the repository `cwd` is in. The hooks and `where.mjs` no longer pass the host's project dir as the explicit
+  `project`; they hand it on as `DO_IT_PROJECT_DIR`, and only when it is a git checkout. The skills run `where.mjs` with
+  `DO_IT_PROJECT_DIR=<session dir>` instead of `--project`; `--project` stays for a repo the user named. Notices use
+  `stageNotice()`.
 - Run state moves from `.taskstate/` to `.do-it/build/state/` (`evidence.md`, `progress-*`, `features-*`, `dod.md`,
   `decisions.md`, `grounding.md`, `run-memory.md`, `RUNLOCK`, `hooks.log`, `results/`, `ok.md`). It is per checkout:
   a run in a git worktree keeps its own folder, so parallel runs never mix evidence or contend for one RUNLOCK.

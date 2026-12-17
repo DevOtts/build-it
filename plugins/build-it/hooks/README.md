@@ -17,7 +17,7 @@ run), log every firing to `hooks.log` in the build state folder, and can be disa
 
 Both hooks resolve their folders with `do_it_paths.py`, the do-it-paths resolver vendored
 byte-identical next to them (one-home CONTRACT). The anchor is the hook input's `cwd`, with the
-host's project dir (`CLAUDE_PROJECT_DIR`, unless `DO_IT_PROJECT_DIR` is set) as the project:
+host's project dir (`CLAUDE_PROJECT_DIR`) handed on as `DO_IT_PROJECT_DIR` (only when it is a git checkout, unless `DO_IT_PROJECT_DIR` is already set; A5: it never overrides a different repository that `cwd` is in):
 
 - Build state (`dod.md`, `evidence.md`, `hooks.log`) is `.do-it/build/state/` of the **current
   checkout**: a run in a git worktree reads its own, never the main checkout's.

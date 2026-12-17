@@ -18,12 +18,12 @@ const HOOKS = path.join(PLUGIN, 'hooks');
 const WHERE = path.join(PLUGIN, 'scripts', 'where.mjs');
 const TMP = fs.realpathSync(os.tmpdir());
 
-// Canonical do-it core/paths at commit e83e1c5 (do-it-paths 1.0.0). Re-vendor byte-identical, then update these pins.
+// Canonical do-it core/paths at commit 12385e2 (do-it-paths 1.3.0). Re-vendor byte-identical, then update these pins.
 const PINS = {
-  'plugins/build-it/lib/do-it-paths.mjs': 'a3d6e0edf04e7bf5f3725eab5a7571d5c1500c7e75076bc106009320e907446e',
-  'plugins/build-it/hooks/do_it_paths.py': 'a612c50e7a3a48b08aa37513ed5f471286af88f9d982b965d21b0799647e7b13',
-  'tests/paths/vectors.json': '7eb8da3fbb96d49d1d2ada87bddd0d4e08e3312f6f56f8b4f3f8f02dfc36c1cc',
-  'tests/paths/vectors-runner.mjs': 'b562a851c633dad168c97811689806f873f4213541ef465ae5e5b5f4bdc5d4d2',
+  'plugins/build-it/lib/do-it-paths.mjs': '19b59ace87649825bae9c3605b3657008b4973cb9b9d1002fac43427baf6553d',
+  'plugins/build-it/hooks/do_it_paths.py': 'a14ffd42854c4eec53263b404b843025a5f2025c07e89bc321af431289d9f8cf',
+  'tests/paths/vectors.json': '1fdbb13a9f0343fb439489475fa866c11998bdeb380e12f5fd0d98b2262f1ffd',
+  'tests/paths/vectors-runner.mjs': '973811ae08f0748e84341b032611657843d8345017867db09c337253b7535517',
 };
 
 // A clean environment: no DO_IT_*, no host project dir, no git redirection from the session running the tests.
@@ -42,17 +42,17 @@ function fixture(fx) {
   return root;
 }
 
-test('OH-P1 vendored files are byte-identical to the canonical do-it-paths 1.0.0 (sha256 pins)', () => {
+test('OH-P1 vendored files are byte-identical to the canonical do-it-paths 1.3.0 (sha256 pins)', () => {
   for (const [rel, sha] of Object.entries(PINS)) {
     const got = crypto.createHash('sha256').update(fs.readFileSync(path.join(REPO, rel))).digest('hex');
     assert.equal(got, sha, `${rel} drifted from the canonical copy`);
   }
-  assert.equal(js.DO_IT_PATHS_VERSION, '1.0.0');
+  assert.equal(js.DO_IT_PATHS_VERSION, '1.3.0');
 });
 
 test('OH-P2 golden vectors pass on the JS module and on the Python port the hooks import', (t) => {
   const r = runVectors({ vectorsFile: path.join(HERE, 'vectors.json'), js, pyDir: HOOKS, tmp: TMP });
-  assert.ok(r.cases >= 14, 'cases: ' + r.cases);
+  assert.ok(r.cases >= 20, 'cases: ' + r.cases);
   assert.deepEqual(r.failures, []);
   if (r.python === 'missing') t.diagnostic('IMPLEMENTED-NOT-VERIFIED: python3 missing, Python port not run');
   else assert.ok(r.results.filter((x) => x.impl === 'py').length > 50);
@@ -122,7 +122,7 @@ test('OH-P8 parallel runs in worktrees keep separate state; reports are shared t
   assert.equal(where(wt, ['lock'], env).code, 1, "the main checkout's RUNLOCK does not lock the worktree's run");
   assert.equal(where(main, ['lock'], env).code, 0);
   assert.equal(where(wt, ['reports'], env).out, path.join(main, '.do-it', 'build', 'reports'));
-  // DO_IT_PROJECT_DIR wins over the host's project dir
+  // an explicit DO_IT_PROJECT_DIR wins over the host's project dir
   assert.equal(where(wt, ['state'], { CLAUDE_PROJECT_DIR: wt, DO_IT_PROJECT_DIR: main }).out, path.join(wt, '.do-it', 'build', 'state'));
 });
 
@@ -137,7 +137,7 @@ test('OH-P9 the Python hooks import the vendored port from their own folder', ()
 });
 
 // The hooks anchor on (project = host project dir, cwd = hook input cwd); where.mjs run from the working directory
-// with --project <session project dir> must name the very folder the hooks read, or the gate checks the wrong DoD.
+// with DO_IT_PROJECT_DIR=<session project dir> (A5: never --project) must name the very folder the hooks read, or the gate checks the wrong DoD.
 function hookReads(stateDir, { cwd, project }) {
   fs.mkdirSync(stateDir, { recursive: true });
   fs.writeFileSync(path.join(stateDir, 'dod.md'), '- [ ] still open\n');
@@ -151,17 +151,20 @@ function hookReads(stateDir, { cwd, project }) {
   return { blocked: /"decision": "block"/.test(r.stdout), logged: fs.existsSync(path.join(stateDir, 'hooks.log')), code: r.status };
 }
 
-test('OH-P10 where.mjs --project and the hooks resolve the same build state folder', (t) => {
+test('OH-P10 where.mjs with DO_IT_PROJECT_DIR and the hooks resolve the same build state folder', (t) => {
   if (cp.spawnSync('python3', ['--version']).status !== 0) { t.diagnostic('IMPLEMENTED-NOT-VERIFIED: python3 missing'); return; }
   const root = fixture({ repos: ['ws/svc', 'main', 'plain'], worktrees: [{ repo: 'main', branch: 'lane', path: 'wt' }] });
   const cases = [
-    { name: 'non-git workspace, cd into a nested repo', project: path.join(root, 'ws'), cwd: path.join(root, 'ws', 'svc') },
+    { name: 'non-git workspace, cd into a nested repo', project: path.join(root, 'ws'), cwd: path.join(root, 'ws', 'svc'), expect: path.join(root, 'ws', 'svc', '.do-it', 'build', 'state') },
     { name: 'worktree run, session opened in the main checkout', project: path.join(root, 'main'), cwd: path.join(root, 'wt') },
     { name: 'plain repo', project: path.join(root, 'plain'), cwd: path.join(root, 'plain') },
   ];
   for (const c of cases) {
-    const s = where(c.cwd, ['state', '--project', c.project]).out;
+    const s = where(c.cwd, ['state'], { DO_IT_PROJECT_DIR: c.project }).out;
     assert.ok(s, c.name);
+    if (c.expect) assert.equal(s, c.expect, c.name);
+    // the host exports CLAUDE_PROJECT_DIR only: where.mjs maps it the way the hooks do
+    assert.equal(where(c.cwd, ['state'], { CLAUDE_PROJECT_DIR: c.project }).out, s, c.name + ' (host env)');
     const h = hookReads(s, c);
     assert.equal(h.code, 0, c.name);
     assert.ok(h.blocked && h.logged, `${c.name}: the hook did not read ${s}`);
@@ -200,4 +203,19 @@ test('OH-P12 reports --create: makes the folder once and prints the .gitignore l
   const lr = where(path.join(l, 'l'), ['reports', '--create']);
   assert.equal(lr.out, path.join(l, 'l', '.build-it-reports'));
   assert.equal(fs.existsSync(path.join(l, 'l', '.do-it')), false);
+});
+
+test('OH-P13 A5: the session dir is a non-git parent, cwd in a repo under it: where.mjs and the hooks both name that repo', (t) => {
+  if (cp.spawnSync('python3', ['--version']).status !== 0) { t.diagnostic('IMPLEMENTED-NOT-VERIFIED: python3 missing'); return; }
+  const root = fixture({ repos: ['parent/repo'] });
+  const parent = path.join(root, 'parent');
+  const repo = path.join(parent, 'repo');
+  const want = path.join(repo, '.do-it', 'build', 'state');
+  assert.equal(where(repo, ['state'], { DO_IT_PROJECT_DIR: parent }).out, want, 'where.mjs, prose route');
+  assert.equal(where(repo, ['state'], { CLAUDE_PROJECT_DIR: parent }).out, want, 'where.mjs, host env only');
+  const h = hookReads(want, { cwd: repo, project: parent });
+  assert.ok(h.blocked && h.logged, 'the hook read ' + want);
+  // an explicit --project (a repo the user named) still wins
+  const other = fixture({ repos: ['other'] });
+  assert.equal(where(repo, ['state', '--project', path.join(other, 'other')]).out, path.join(other, 'other', '.do-it', 'build', 'state'));
 });

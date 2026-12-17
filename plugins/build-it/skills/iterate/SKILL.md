@@ -76,7 +76,7 @@ Depending on the task type, pick the right verification method:
 
 Always collect **concrete evidence** — a response body, a row count, a status value. "It should work" is not evidence.
 
-**Evidence ledger:** append every test result to `.do-it/build/state/evidence.md` the moment it happens (timestamp · command · quoted output · verdict), not just at report time. The conductor's claim gate and verifier read that ledger; a result that isn't in it doesn't exist. Under `/build-it` use the conductor's state folder `$S` from the handoff. Standalone: projects not yet migrated keep their old folder (e.g. `.taskstate/`) until `do-it migrate`; the scripts pick the right one (`node "${CLAUDE_PLUGIN_ROOT}/scripts/where.mjs" state --project "<the session's project directory>"` prints it).
+**Evidence ledger:** append every test result to `.do-it/build/state/evidence.md` the moment it happens (timestamp · command · quoted output · verdict), not just at report time. The conductor's claim gate and verifier read that ledger; a result that isn't in it doesn't exist. Under `/build-it` use the conductor's state folder `$S` from the handoff. Standalone: projects not yet migrated keep their old folder (e.g. `.taskstate/`) until `do-it migrate`; the scripts pick the right one (`DO_IT_PROJECT_DIR="<the session's project directory>" node "${CLAUDE_PLUGIN_ROOT}/scripts/where.mjs" state` prints it).
 
 **Subagent use:** For parallel test runs (e.g., testing 5 endpoints at once), spawn one general-purpose subagent per group of related tests.
 

@@ -31,14 +31,29 @@ REPORT_DIR_PARTS = [os.path.join(".do-it", "build", "reports"), ".build-it-repor
 _CTX = {"cwd": None, "state": None}
 
 
+def _in_git_checkout(d):
+    """True when d is inside a git checkout (a .git folder or file at d or above)."""
+    d = os.path.abspath(d)
+    while True:
+        if os.path.exists(os.path.join(d, ".git")):
+            return True
+        parent = os.path.dirname(d)
+        if parent == d:
+            return False
+        d = parent
+
+
 def _anchor():
-    """cwd = the hook input's cwd (else the process cwd); project = the host's project dir,
-    unless DO_IT_PROJECT_DIR is set (the resolver reads that one itself)."""
+    """cwd = the hook input's cwd (else the process cwd); env = the environment the resolver reads.
+    The host's project dir is handed on as DO_IT_PROJECT_DIR (never as the explicit project option:
+    that would bypass A5, so a session opened at a plain parent folder could not follow cwd into a
+    repository), and only when it is a git checkout. An already-set DO_IT_PROJECT_DIR is left alone."""
     cwd = _CTX["cwd"] or os.getcwd()
-    project = None
-    if not os.environ.get("DO_IT_PROJECT_DIR") and os.environ.get("CLAUDE_PROJECT_DIR"):
-        project = os.environ["CLAUDE_PROJECT_DIR"]
-    return cwd, project
+    env = dict(os.environ)
+    host = env.get("CLAUDE_PROJECT_DIR")
+    if not env.get("DO_IT_PROJECT_DIR") and host and _in_git_checkout(host):
+        env["DO_IT_PROJECT_DIR"] = host
+    return cwd, env
 
 
 def state_dir():
@@ -46,10 +61,11 @@ def state_dir():
     if _CTX["state"] is None:
         try:
             import do_it_paths
-            cwd, project = _anchor()
-            r = do_it_paths.stage_dir_active("build", cwd=cwd, kind="state", project=project)
-            if r["legacy"]:
-                sys.stderr.write("legacy folder %s in use — run do-it migrate\n" % r["dir"])
+            cwd, env = _anchor()
+            r = do_it_paths.stage_dir_active("build", cwd=cwd, kind="state", env=env)
+            notice = do_it_paths.stage_notice(r)
+            if notice:
+                sys.stderr.write(notice + "\n")
             _CTX["state"] = r["dir"]
         except Exception:
             _CTX["state"] = LEGACY_STATE
@@ -61,9 +77,9 @@ def reports_dirs():
     Empty when the resolver is unavailable (the path-part test still applies)."""
     try:
         import do_it_paths
-        cwd, project = _anchor()
-        active = do_it_paths.stage_dir_active("build", cwd=cwd, kind="reports", project=project)["dir"]
-        new = do_it_paths.stage_dir("build", cwd=cwd, kind="reports", project=project)
+        cwd, env = _anchor()
+        active = do_it_paths.stage_dir_active("build", cwd=cwd, kind="reports", env=env)["dir"]
+        new = do_it_paths.stage_dir("build", cwd=cwd, kind="reports", env=env)
         return [active, new]
     except Exception:
         return []

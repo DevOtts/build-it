@@ -18,7 +18,7 @@ holder per tree. Projects not yet migrated keep their old folder (`.taskstate/`)
 `do-it migrate`; the scripts pick the right one. A lock counts as **held if it exists in
 either location** (the new folder or the legacy one), so a run on the new layout still
 sees a lock an older run left in `.taskstate/`: check with
-`node "<plugin root>/scripts/where.mjs" lock --project "<session project dir>"` (prints the held path, exit 1 when none)
+`DO_IT_PROJECT_DIR="<session project dir>" node "<plugin root>/scripts/where.mjs" lock` (prints the held path, exit 1 when none)
 and read liveness from that file. Each git worktree has its own build state folder, so
 lanes in separate worktrees never contend for one RUNLOCK.
 
