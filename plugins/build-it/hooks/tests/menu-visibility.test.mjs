@@ -2,7 +2,7 @@
 // Run: node --test <this file>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -95,11 +95,24 @@ test('MV-09 the CLI hides the skill end to end', () => {
   assert.match(h.skill(), /user-invocable: false/);
 });
 
-test('MV-10 a whole-repo install (plugin under plugins/<name>/) is found from the repo root', () => {
+test('MV-10 whole-repo install: the root SKILL.md (the loaded one) is toggled, a foreign root SKILL.md is not', () => {
   const config = mkdtempSync(join(tmpdir(), 'menuvis-'));
   const root = join(config, 'plugins', 'cache', 'mk', 'demo-it', '1.0.0');
   mkdirSync(join(root, 'plugins', SKILL, 'skills', SKILL), { recursive: true });
+  writeFileSync(join(root, 'SKILL.md'), BODY);
   writeFileSync(join(root, 'plugins', SKILL, 'skills', SKILL, 'SKILL.md'), BODY);
   writeFileSync(join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: { 'do-it@devotts': [{ scope: 'user' }] } }));
   assert.equal(run({ root, skill: SKILL, env: { CLAUDE_CONFIG_DIR: config }, project: '/nowhere' }), 'written');
+  assert.match(readFileSync(join(root, 'SKILL.md'), 'utf8'), /user-invocable: false/);
+  const other = join(config, 'plugins', 'cache', 'mk', 'other', '1.0.0');
+  mkdirSync(other, { recursive: true });
+  writeFileSync(join(other, 'SKILL.md'), BODY.replace('demo-it', 'something-else'));
+  assert.equal(run({ root: other, skill: SKILL, env: { CLAUDE_CONFIG_DIR: config }, project: '/nowhere' }), 'skip:no-skill');
+});
+
+test('MV-11 a symlinked config dir still counts as the plugin cache', () => {
+  const h = home({ doIt: 'user', enabled: true });
+  const link = join(mkdtempSync(join(tmpdir(), 'menuvis-link-')), 'cfg');
+  symlinkSync(h.config, link);
+  assert.equal(run({ root: h.root, skill: SKILL, env: { CLAUDE_CONFIG_DIR: link }, project: '/nowhere' }), 'written');
 });

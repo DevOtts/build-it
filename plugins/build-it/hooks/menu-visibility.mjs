@@ -6,8 +6,11 @@
 //
 // It edits only the installed copy under <config>/plugins/cache/, never a dev checkout, writes only
 // when the value changes, and never fails the session. Override: IT_COMPANION_MENU=show|hide.
+// Two install layouts exist: a plugin-folder install (root = plugins/<name>, skill in skills/<name>/)
+// and a whole-repo install from a marketplace that points at the repo (root = repo root, the loaded
+// skill is the root SKILL.md, and the repo-root hooks/hooks.json registers this script).
 // The change shows in the menu at once if skills hot-reload, otherwise from the next session.
-import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, existsSync, realpathSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { pathToFileURL } from 'node:url';
@@ -54,15 +57,35 @@ export function setUserInvocable(text, value) {
 export function run({ root, skill, env = process.env, project = env.CLAUDE_PROJECT_DIR || process.cwd() }) {
   if (!root || !skill) return 'skip:no-root';
   const config = configDir(env);
-  if (!resolve(root).startsWith(join(config, 'plugins', 'cache') + sep)) return 'skip:not-installed-copy';
-  const file = [join(root, 'skills', skill, 'SKILL.md'), join(root, 'plugins', skill, 'skills', skill, 'SKILL.md')].find((f) => existsSync(f));
-  if (!file) return 'skip:no-skill';
-  const next = setUserInvocable(readFileSync(file, 'utf8'), !doItEnabled({ config, project, env }));
-  if (next === null) return 'unchanged';
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, next);
-  renameSync(tmp, file);
-  return 'written';
+  const real = (p) => { try { return realpathSync(p); } catch { return resolve(p); } };
+  if (!real(root).startsWith(real(join(config, 'plugins', 'cache')) + sep)) return 'skip:not-installed-copy';
+  const files = skillFiles(root, skill);
+  if (!files.length) return 'skip:no-skill';
+  const show = !doItEnabled({ config, project, env });
+  let wrote = false;
+  for (const file of files) {
+    const next = setUserInvocable(readFileSync(file, 'utf8'), show);
+    if (next === null) continue;
+    const tmp = `${file}.${process.pid}.tmp`;
+    writeFileSync(tmp, next);
+    renameSync(tmp, file);
+    wrote = true;
+  }
+  return wrote ? 'written' : 'unchanged';
+}
+
+// The SKILL.md files that can back the skill: skills/<name>/SKILL.md, and a root SKILL.md whose
+// frontmatter name is <name> (the whole-repo layout).
+export function skillFiles(root, skill) {
+  const out = [];
+  const nested = join(root, 'skills', skill, 'SKILL.md');
+  if (existsSync(nested)) out.push(nested);
+  const top = join(root, 'SKILL.md');
+  if (existsSync(top)) {
+    const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(top, 'utf8'));
+    if (m && new RegExp(`^name:\\s*["']?${skill}["']?\\s*$`, 'm').test(m[1])) out.push(top);
+  }
+  return out;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
