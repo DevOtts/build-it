@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { underBuildState } from './status-lib.mjs';
 
 const STATUS_RANK = ['not-started', 'in-progress', 'done', 'verified'];
 
@@ -122,7 +123,7 @@ export function resolveEvidence(text, { repoRoot, implDir }) {
       const rel = path.relative(rootReal, real).split(path.sep).join('/');
       const bn = path.basename(rel);
       if (['status.json', 'status.json.tmp', 'status.json.lock', 'status.md', 'status.md.tmp'].includes(bn.toLowerCase())) continue;
-      const ok = (implReal && underDir(real, implReal)) || rel.split('/').includes('.taskstate');
+      const ok = (implReal && underDir(real, implReal)) || underBuildState(rel.split('/'));
       if (!ok) continue;
       try { if (!/\S/.test(fs.readFileSync(real).toString('latin1'))) continue; } catch { continue; }
       return rel;

@@ -1,0 +1,1420 @@
+{
+  "schema": "do-it-paths-vectors/1",
+  "about": "Golden cases for do-it-paths (JS) and do_it_paths.py. Each case builds a fixture in a fresh temp root: repos (git init + empty commit, in order), worktrees, dirs, files, links (root-relative, created as relative symlinks). Call paths (cwd, project, env values) are root-relative; env_raw values are passed as written. Expected paths are root-relative ('.' = root); an expected {error: true} means the call throws.",
+  "cases": [
+    {
+      "id": "V01-plain-dir",
+      "fixture": {
+        "dirs": [
+          "p"
+        ]
+      },
+      "calls": [
+        {
+          "fn": "doItHome",
+          "cwd": "p",
+          "expect": "p/.do-it"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "prompt",
+          "cwd": "p",
+          "expect": "p/.do-it/prompt"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "plan",
+          "cwd": "p",
+          "expect": "p/.do-it/plan"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "build",
+          "cwd": "p",
+          "expect": "p/.do-it/build"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "p",
+          "expect": "p/.do-it/build/state"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "build",
+          "kind": "reports",
+          "cwd": "p",
+          "expect": "p/.do-it/build/reports"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "review",
+          "cwd": "p",
+          "expect": "p/.do-it/review"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "review",
+          "kind": "state",
+          "cwd": "p",
+          "expect": "p/.do-it/review/state"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "deploy",
+          "cwd": "p",
+          "expect": "p/.do-it/deploy"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "conclude",
+          "cwd": "p",
+          "expect": "p/.do-it/conclude"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "reconcile",
+          "cwd": "p",
+          "expect": "p/.do-it/reconcile"
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "prompt",
+          "cwd": "p",
+          "expect": []
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "plan",
+          "cwd": "p",
+          "expect": [
+            "p/.plan-it"
+          ]
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "build",
+          "cwd": "p",
+          "expect": []
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "p",
+          "expect": [
+            "p/.taskstate"
+          ]
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "build",
+          "kind": "reports",
+          "cwd": "p",
+          "expect": [
+            "p/.build-it-reports",
+            "p/.fable-it-reports"
+          ]
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "review",
+          "cwd": "p",
+          "expect": []
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "review",
+          "kind": "state",
+          "cwd": "p",
+          "expect": [
+            "p/.review-it"
+          ]
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "deploy",
+          "cwd": "p",
+          "expect": [
+            "p/.deploy-it"
+          ]
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "conclude",
+          "cwd": "p",
+          "expect": [
+            "p/.conclude-it"
+          ]
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "reconcile",
+          "cwd": "p",
+          "expect": []
+        },
+        {
+          "fn": "ledgerDir",
+          "cwd": "p",
+          "expect": "p/.agents/history"
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "p",
+          "expect": {
+            "dir": "p/.do-it/plan",
+            "legacy": false,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "heldLock",
+          "stage": "build",
+          "kind": "state",
+          "file": "RUNLOCK",
+          "cwd": "p",
+          "expect": null
+        }
+      ]
+    },
+    {
+      "id": "V02-single-repo-from-a-subfolder",
+      "fixture": {
+        "repos": [
+          "r"
+        ],
+        "dirs": [
+          "r/sub/deep"
+        ]
+      },
+      "calls": [
+        {
+          "fn": "doItHome",
+          "cwd": "r/sub/deep",
+          "expect": "r/.do-it"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "r/sub/deep",
+          "expect": "r/.do-it/build/state"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "plan",
+          "cwd": "r/sub/deep",
+          "expect": "r/.do-it/plan"
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "plan",
+          "cwd": "r/sub/deep",
+          "expect": [
+            "r/.plan-it"
+          ]
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "r/sub/deep",
+          "expect": [
+            "r/.taskstate"
+          ]
+        },
+        {
+          "fn": "ledgerDir",
+          "cwd": "r/sub/deep",
+          "expect": "r/.agents/history"
+        }
+      ]
+    },
+    {
+      "id": "V03-repo-and-linked-worktree",
+      "fixture": {
+        "repos": [
+          "r"
+        ],
+        "worktrees": [
+          {
+            "repo": "r",
+            "path": "wt",
+            "branch": "wt"
+          }
+        ],
+        "dirs": [
+          "wt/sub"
+        ]
+      },
+      "calls": [
+        {
+          "fn": "doItHome",
+          "cwd": "wt/sub",
+          "expect": "r/.do-it"
+        },
+        {
+          "fn": "doItHome",
+          "cwd": "r",
+          "expect": "r/.do-it"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "plan",
+          "cwd": "wt/sub",
+          "expect": "r/.do-it/plan"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "build",
+          "kind": "reports",
+          "cwd": "wt/sub",
+          "expect": "r/.do-it/build/reports"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "wt/sub",
+          "expect": "wt/.do-it/build/state"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "r",
+          "expect": "r/.do-it/build/state"
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "wt/sub",
+          "expect": [
+            "wt/.taskstate"
+          ]
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "build",
+          "kind": "reports",
+          "cwd": "wt/sub",
+          "expect": [
+            "r/.build-it-reports",
+            "r/.fable-it-reports"
+          ]
+        },
+        {
+          "fn": "ledgerDir",
+          "cwd": "wt/sub",
+          "expect": "r/.agents/history"
+        },
+        {
+          "fn": "doItHome",
+          "cwd": "wt",
+          "env": {
+            "DO_IT_PROJECT_DIR": "r"
+          },
+          "expect": "r/.do-it"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "wt/sub",
+          "env": {
+            "DO_IT_PROJECT_DIR": "r"
+          },
+          "expect": "wt/.do-it/build/state"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "r",
+          "env": {
+            "DO_IT_PROJECT_DIR": "wt"
+          },
+          "expect": "r/.do-it/build/state"
+        }
+      ]
+    },
+    {
+      "id": "V04-outer-repo-with-nested-repos",
+      "fixture": {
+        "repos": [
+          "w",
+          "w/svc-a",
+          "w/svc-b"
+        ]
+      },
+      "calls": [
+        {
+          "fn": "doItHome",
+          "cwd": "w/svc-a",
+          "expect": "w/svc-a/.do-it"
+        },
+        {
+          "fn": "doItHome",
+          "cwd": "w/svc-a",
+          "env": {
+            "DO_IT_PROJECT_DIR": "w"
+          },
+          "expect": "w/svc-a/.do-it"
+        },
+        {
+          "fn": "ledgerDir",
+          "cwd": "w/svc-a",
+          "env": {
+            "DO_IT_PROJECT_DIR": "w"
+          },
+          "expect": "w/svc-a/.agents/history"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "w/svc-a",
+          "env": {
+            "DO_IT_PROJECT_DIR": "w"
+          },
+          "expect": "w/svc-a/.do-it/build/state"
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "w/svc-a",
+          "env": {
+            "DO_IT_PROJECT_DIR": "w"
+          },
+          "expect": [
+            "w/svc-a/.taskstate"
+          ]
+        },
+        {
+          "fn": "doItHome",
+          "cwd": "w/svc-b",
+          "project": "w",
+          "expect": "w/.do-it"
+        },
+        {
+          "fn": "doItHome",
+          "cwd": "w/svc-b",
+          "project": "w",
+          "env": {
+            "DO_IT_PROJECT_DIR": "w/svc-a"
+          },
+          "expect": "w/.do-it"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "plan",
+          "cwd": "w",
+          "env": {
+            "DO_IT_PROJECT_DIR": "w/svc-b"
+          },
+          "expect": "w/.do-it/plan"
+        }
+      ]
+    },
+    {
+      "id": "V05-plain-workspace-holding-repos",
+      "fixture": {
+        "dirs": [
+          "ws"
+        ],
+        "repos": [
+          "ws/a"
+        ]
+      },
+      "calls": [
+        {
+          "fn": "doItHome",
+          "cwd": "ws/a",
+          "expect": "ws/a/.do-it"
+        },
+        {
+          "fn": "doItHome",
+          "cwd": "ws/a",
+          "env": {
+            "DO_IT_PROJECT_DIR": "ws"
+          },
+          "expect": "ws/a/.do-it"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "ws/a",
+          "env": {
+            "DO_IT_PROJECT_DIR": "ws"
+          },
+          "expect": "ws/a/.do-it/build/state"
+        },
+        {
+          "fn": "ledgerDir",
+          "cwd": "ws/a",
+          "env": {
+            "DO_IT_PROJECT_DIR": "ws"
+          },
+          "expect": "ws/a/.agents/history"
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "plan",
+          "cwd": "ws/a",
+          "env": {
+            "DO_IT_PROJECT_DIR": "ws"
+          },
+          "expect": [
+            "ws/a/.plan-it"
+          ]
+        },
+        {
+          "fn": "doItHome",
+          "cwd": "ws",
+          "env": {
+            "DO_IT_PROJECT_DIR": "ws"
+          },
+          "expect": "ws/.do-it"
+        }
+      ]
+    },
+    {
+      "id": "V06-DO_IT_HOME-set",
+      "fixture": {
+        "repos": [
+          "r"
+        ],
+        "dirs": [
+          "h",
+          "real"
+        ],
+        "links": {
+          "lnk": "real"
+        }
+      },
+      "calls": [
+        {
+          "fn": "doItHome",
+          "cwd": "r",
+          "env": {
+            "DO_IT_HOME": "h"
+          },
+          "expect": "h"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "plan",
+          "cwd": "r",
+          "env": {
+            "DO_IT_HOME": "h"
+          },
+          "expect": "h/plan"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "r",
+          "env": {
+            "DO_IT_HOME": "h"
+          },
+          "expect": "h/build/state"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "build",
+          "kind": "reports",
+          "cwd": "r",
+          "env": {
+            "DO_IT_HOME": "h"
+          },
+          "expect": "h/build/reports"
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "plan",
+          "cwd": "r",
+          "env": {
+            "DO_IT_HOME": "h"
+          },
+          "expect": [
+            "r/.plan-it"
+          ]
+        },
+        {
+          "fn": "ledgerDir",
+          "cwd": "r",
+          "env": {
+            "DO_IT_HOME": "h"
+          },
+          "expect": "r/.agents/history"
+        },
+        {
+          "fn": "doItHome",
+          "cwd": "r",
+          "env_raw": {
+            "DO_IT_HOME": "../h"
+          },
+          "expect": "h"
+        },
+        {
+          "fn": "doItHome",
+          "cwd": "r",
+          "env": {
+            "DO_IT_HOME": "lnk"
+          },
+          "expect": "real"
+        },
+        {
+          "fn": "doItHome",
+          "cwd": "r",
+          "env": {
+            "DO_IT_HOME": "lnk/not-yet"
+          },
+          "expect": "lnk/not-yet"
+        }
+      ]
+    },
+    {
+      "id": "V07-legacy-only-folders",
+      "fixture": {
+        "repos": [
+          "r"
+        ],
+        "files": {
+          "r/.plan-it/a.state.json": "{}",
+          "r/.taskstate/evidence.md": "x",
+          "r/.build-it-reports/run.md": "x",
+          "r/.review-it/s.json": "{}",
+          "r/.deploy-it/adapter.json": "{}",
+          "r/.conclude-it/setup.json": "{}"
+        }
+      },
+      "calls": [
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.plan-it",
+            "legacy": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.taskstate",
+            "legacy": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "build",
+          "kind": "reports",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.build-it-reports",
+            "legacy": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "review",
+          "kind": "state",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.review-it",
+            "legacy": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "deploy",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.deploy-it",
+            "legacy": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "conclude",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.conclude-it",
+            "legacy": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "reconcile",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.do-it/reconcile",
+            "legacy": false,
+            "readOnly": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "V08-new-only-folders",
+      "fixture": {
+        "repos": [
+          "r"
+        ],
+        "files": {
+          "r/.do-it/plan/a.state.json": "{}",
+          "r/.do-it/build/state/evidence.md": "x",
+          "r/.do-it/build/reports/run.md": "x",
+          "r/.do-it/review/state/s.json": "{}",
+          "r/.do-it/deploy/adapter.json": "{}"
+        }
+      },
+      "calls": [
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.do-it/plan",
+            "legacy": false,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.do-it/build/state",
+            "legacy": false,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "build",
+          "kind": "reports",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.do-it/build/reports",
+            "legacy": false,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "review",
+          "kind": "state",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.do-it/review/state",
+            "legacy": false,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "deploy",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.do-it/deploy",
+            "legacy": false,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "conclude",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.do-it/conclude",
+            "legacy": false,
+            "readOnly": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "V09-both-present",
+      "fixture": {
+        "repos": [
+          "r"
+        ],
+        "dirs": [
+          "r/.do-it/deploy"
+        ],
+        "files": {
+          "r/.taskstate/evidence.md": "old",
+          "r/.do-it/build/state/evidence.md": "new",
+          "r/.plan-it/a.state.json": "{}",
+          "r/.do-it/plan/READINESS.json": "{}",
+          "r/.do-it/plan/plan-it/a.state.json": "{}",
+          "r/.do-it/plan/CHECKPOINT-INPUTS.json": "{}",
+          "r/.do-it/plan/DECISIONS.md": "x",
+          "r/.do-it/plan/READINESS.prev.bak.json": "{}",
+          "r/.do-it/plan/reviews/r1.json": "{}",
+          "r/.deploy-it/adapter.json": "{}",
+          "r/.do-it/conclude/setup.json": "{}"
+        },
+        "links": {
+          "r/.conclude-it": "r/.do-it/conclude"
+        }
+      },
+      "calls": [
+        {
+          "fn": "stageDirActive",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.do-it/build/state",
+            "legacy": false,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.plan-it",
+            "legacy": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "deploy",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.deploy-it",
+            "legacy": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "conclude",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.do-it/conclude",
+            "legacy": false,
+            "readOnly": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "V09b-plan-owner-files-make-the-new-folder-active",
+      "fixture": {
+        "repos": [
+          "r",
+          "s"
+        ],
+        "files": {
+          "r/.plan-it/a.state.json": "{}",
+          "r/.do-it/plan/READINESS.json": "{}",
+          "r/.do-it/plan/b.state.json": "{}",
+          "s/.plan-it/a.state.json": "{}",
+          "s/.do-it/plan/READINESS.json": "{}",
+          "s/.do-it/plan/archive/old.state.json": "{}"
+        }
+      },
+      "calls": [
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.do-it/plan",
+            "legacy": false,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "s",
+          "expect": {
+            "dir": "s/.do-it/plan",
+            "legacy": false,
+            "readOnly": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "V10-build-state-is-checkout-local",
+      "fixture": {
+        "repos": [
+          "r"
+        ],
+        "worktrees": [
+          {
+            "repo": "r",
+            "path": "wt",
+            "branch": "wt"
+          },
+          {
+            "repo": "r",
+            "path": "wt2",
+            "branch": "wt2"
+          }
+        ],
+        "files": {
+          "r/.taskstate/evidence.md": "main",
+          "wt2/.taskstate/evidence.md": "wt2"
+        }
+      },
+      "calls": [
+        {
+          "fn": "stageDirActive",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "wt",
+          "expect": {
+            "dir": "wt/.do-it/build/state",
+            "legacy": false,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.taskstate",
+            "legacy": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "wt2",
+          "expect": {
+            "dir": "wt2/.taskstate",
+            "legacy": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "wt2",
+          "env": {
+            "DO_IT_PROJECT_DIR": "r"
+          },
+          "expect": {
+            "dir": "wt2/.taskstate",
+            "legacy": true,
+            "readOnly": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "V11-fable-it-reports-are-read-only",
+      "fixture": {
+        "repos": [
+          "r",
+          "s"
+        ],
+        "files": {
+          "r/.fable-it-reports/old.md": "x",
+          "s/.fable-it-reports/old.md": "x",
+          "s/.build-it-reports/new.md": "x"
+        }
+      },
+      "calls": [
+        {
+          "fn": "stageDirActive",
+          "stage": "build",
+          "kind": "reports",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.do-it/build/reports",
+            "legacy": false,
+            "readOnly": [
+              "r/.fable-it-reports"
+            ]
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "build",
+          "kind": "reports",
+          "cwd": "s",
+          "expect": {
+            "dir": "s/.build-it-reports",
+            "legacy": true,
+            "readOnly": [
+              "s/.fable-it-reports"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "V12-locks-held-in-either-location",
+      "fixture": {
+        "repos": [
+          "r",
+          "n"
+        ],
+        "files": {
+          "r/.taskstate/RUNLOCK": "pid",
+          "r/.do-it/build/state/evidence.md": "x",
+          "r/.deploy-it/router.lock": "x",
+          "n/.do-it/deploy/router.lock": "x",
+          "n/.do-it/build/state/RUNLOCK": "pid"
+        }
+      },
+      "calls": [
+        {
+          "fn": "heldLock",
+          "stage": "build",
+          "kind": "state",
+          "file": "RUNLOCK",
+          "cwd": "r",
+          "expect": "r/.taskstate/RUNLOCK"
+        },
+        {
+          "fn": "heldLock",
+          "stage": "deploy",
+          "file": "router.lock",
+          "cwd": "r",
+          "expect": "r/.deploy-it/router.lock"
+        },
+        {
+          "fn": "heldLock",
+          "stage": "deploy",
+          "file": "router.lock",
+          "cwd": "n",
+          "expect": "n/.do-it/deploy/router.lock"
+        },
+        {
+          "fn": "heldLock",
+          "stage": "build",
+          "kind": "state",
+          "file": "RUNLOCK",
+          "cwd": "n",
+          "expect": "n/.do-it/build/state/RUNLOCK"
+        },
+        {
+          "fn": "heldLock",
+          "stage": "build",
+          "kind": "reports",
+          "file": "RUNLOCK",
+          "cwd": "n",
+          "expect": null
+        }
+      ]
+    },
+    {
+      "id": "V13-missing-cwd",
+      "fixture": {},
+      "calls": [
+        {
+          "fn": "doItHome",
+          "cwd": "gone",
+          "expect": "gone/.do-it"
+        },
+        {
+          "fn": "ledgerDir",
+          "cwd": "gone",
+          "expect": "gone/.agents/history"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "gone",
+          "expect": "gone/.do-it/build/state"
+        }
+      ]
+    },
+    {
+      "id": "V14-bad-arguments-throw",
+      "fixture": {
+        "dirs": [
+          "p"
+        ]
+      },
+      "calls": [
+        {
+          "fn": "stageDir",
+          "stage": "ship",
+          "cwd": "p",
+          "expect": {
+            "error": true
+          }
+        },
+        {
+          "fn": "stageDir",
+          "stage": "plan",
+          "kind": "state",
+          "cwd": "p",
+          "expect": {
+            "error": true
+          }
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "deploy",
+          "kind": "reports",
+          "cwd": "p",
+          "expect": {
+            "error": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "V16-nested-plan-only",
+      "fixture": {
+        "repos": [
+          "r"
+        ],
+        "dirs": [
+          "r/Standards/adoption/deep",
+          "r/other"
+        ],
+        "files": {
+          "r/Standards/.plan-it/a.state.json": "{}",
+          "r/Standards/adoption/.plan-it/b.state.json": "{}"
+        }
+      },
+      "calls": [
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "r/Standards",
+          "expect": {
+            "dir": "r/Standards/.plan-it",
+            "legacy": true,
+            "nested": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "r/Standards/adoption/deep",
+          "expect": {
+            "dir": "r/Standards/adoption/.plan-it",
+            "legacy": true,
+            "nested": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "r/other",
+          "expect": {
+            "dir": "r/.do-it/plan",
+            "legacy": false,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.do-it/plan",
+            "legacy": false,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "plan",
+          "cwd": "r/Standards",
+          "expect": [
+            "r/Standards/.plan-it",
+            "r/.plan-it"
+          ]
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "plan",
+          "cwd": "r/other",
+          "expect": [
+            "r/.plan-it"
+          ]
+        },
+        {
+          "fn": "stageDir",
+          "stage": "plan",
+          "cwd": "r/Standards",
+          "expect": "r/.do-it/plan"
+        }
+      ]
+    },
+    {
+      "id": "V17-nested-plan-and-root-new-folder",
+      "fixture": {
+        "repos": [
+          "r"
+        ],
+        "dirs": [
+          "r/src"
+        ],
+        "files": {
+          "r/.do-it/plan/x.state.json": "{}",
+          "r/docs/.plan-it/a.state.json": "{}"
+        }
+      },
+      "calls": [
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "r/docs",
+          "expect": {
+            "dir": "r/docs/.plan-it",
+            "legacy": true,
+            "nested": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "r/src",
+          "expect": {
+            "dir": "r/.do-it/plan",
+            "legacy": false,
+            "readOnly": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "V18-nested-plan-inside-an-archive-is-not-seen-from-outside",
+      "fixture": {
+        "repos": [
+          "r"
+        ],
+        "dirs": [
+          "r/sub"
+        ],
+        "files": {
+          "r/.taskstate/archive/old/.plan-it/a.state.json": "{}",
+          "r/.plan-it/a.state.json": "{}"
+        }
+      },
+      "calls": [
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "r",
+          "expect": {
+            "dir": "r/.plan-it",
+            "legacy": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "r/sub",
+          "expect": {
+            "dir": "r/.plan-it",
+            "legacy": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "legacyDirs",
+          "stage": "plan",
+          "cwd": "r/sub",
+          "expect": [
+            "r/.plan-it"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "V19-nested-plan-in-a-nested-repo-and-a-plain-workspace",
+      "fixture": {
+        "dirs": [
+          "ws/sub/deep"
+        ],
+        "repos": [
+          "w",
+          "w/svc"
+        ],
+        "files": {
+          "w/svc/.plan-it/a.state.json": "{}",
+          "ws/sub/.plan-it/a.state.json": "{}"
+        }
+      },
+      "calls": [
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "w/svc",
+          "env": {
+            "DO_IT_PROJECT_DIR": "w"
+          },
+          "expect": {
+            "dir": "w/svc/.plan-it",
+            "legacy": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "w/svc",
+          "expect": {
+            "dir": "w/svc/.plan-it",
+            "legacy": true,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "ws/sub/deep",
+          "expect": {
+            "dir": "ws/sub/.plan-it",
+            "legacy": true,
+            "nested": true,
+            "readOnly": []
+          },
+          "env": {
+            "DO_IT_PROJECT_DIR": "ws"
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "plan",
+          "cwd": "ws/sub/deep",
+          "expect": {
+            "dir": "ws/sub/deep/.do-it/plan",
+            "legacy": false,
+            "readOnly": []
+          }
+        },
+        {
+          "fn": "stageDirActive",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "ws/sub/deep",
+          "expect": {
+            "dir": "ws/.do-it/build/state",
+            "legacy": false,
+            "readOnly": []
+          },
+          "env": {
+            "DO_IT_PROJECT_DIR": "ws"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V20-A5-project-anchor-yields-to-another-repo",
+      "fixture": {
+        "dirs": [
+          "parent",
+          "outside",
+          "A/sub/deep"
+        ],
+        "repos": [
+          "parent/repo",
+          "A",
+          "A/B"
+        ]
+      },
+      "calls": [
+        {
+          "fn": "doItHome",
+          "cwd": "parent/repo",
+          "env": {
+            "DO_IT_PROJECT_DIR": "parent"
+          },
+          "expect": "parent/repo/.do-it"
+        },
+        {
+          "fn": "doItHome",
+          "cwd": "A/B",
+          "env": {
+            "DO_IT_PROJECT_DIR": "A"
+          },
+          "expect": "A/B/.do-it"
+        },
+        {
+          "fn": "doItHome",
+          "cwd": "A/sub/deep",
+          "env": {
+            "DO_IT_PROJECT_DIR": "A"
+          },
+          "expect": "A/.do-it"
+        },
+        {
+          "fn": "doItHome",
+          "cwd": "outside",
+          "env": {
+            "DO_IT_PROJECT_DIR": "A"
+          },
+          "expect": "A/.do-it"
+        },
+        {
+          "fn": "ledgerDir",
+          "cwd": "A/B",
+          "env": {
+            "DO_IT_PROJECT_DIR": "A"
+          },
+          "expect": "A/B/.agents/history"
+        },
+        {
+          "fn": "ledgerDir",
+          "cwd": "outside",
+          "env": {
+            "DO_IT_PROJECT_DIR": "A"
+          },
+          "expect": "A/.agents/history"
+        },
+        {
+          "fn": "stageDir",
+          "stage": "build",
+          "kind": "state",
+          "cwd": "outside",
+          "env": {
+            "DO_IT_PROJECT_DIR": "A"
+          },
+          "expect": "A/.do-it/build/state"
+        },
+        {
+          "fn": "doItHome",
+          "cwd": "A/B",
+          "project": "A",
+          "expect": "A/.do-it"
+        }
+      ]
+    }
+  ]
+}

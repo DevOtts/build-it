@@ -2,15 +2,26 @@
 """build-it hardened mode — turn-end gate (Claude Code Stop hook).
 
 Blocks ending a turn whose final paragraph is a promise/plan pattern while
-.taskstate/dod.md still shows unfinished DoD criteria. BLOCKED is a valid
-terminal state, not a promise. Fail-open: any script error allows the stop and
-logs to .taskstate/hooks.log. One-line disable: BUILD_IT_HOOKS_DISABLED=1 (legacy FABLE_IT_HOOKS_DISABLED=1 also honored).
+dod.md in the build state folder still shows unfinished DoD criteria. BLOCKED
+is a valid terminal state, not a promise. Fail-open: any script error allows the
+stop and logs to hooks.log in the same folder. One-line disable:
+BUILD_IT_HOOKS_DISABLED=1 (legacy FABLE_IT_HOOKS_DISABLED=1 also honored).
+
+The build state folder is resolved by the vendored do_it_paths.py (one-home
+CONTRACT): .do-it/build/state/ of the current checkout, or the old .taskstate/
+while a project has not run `do-it migrate`. If the resolver is missing or
+fails, the hook falls back to ./.taskstate (the pre-4.4.0 behaviour).
 """
 import json
 import os
 import re
 import sys
 from datetime import datetime, timezone
+
+sys.dont_write_bytecode = True
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
 
 PROMISE_PATTERNS = [
     r"\bI['’]ll\b",
@@ -22,13 +33,66 @@ PROMISE_PATTERNS = [
     r"\bnext steps?\b",
 ]
 
-LOG_PATH = os.path.join(".taskstate", "hooks.log")
+LEGACY_STATE = ".taskstate"  # pre-4.4.0 location, used only when the resolver is unavailable
+_CTX = {"cwd": None, "state": None}
+
+
+def _in_git_checkout(d):
+    """True when d is inside a git checkout (a .git folder or file at d or above)."""
+    d = os.path.abspath(d)
+    while True:
+        if os.path.exists(os.path.join(d, ".git")):
+            return True
+        parent = os.path.dirname(d)
+        if parent == d:
+            return False
+        d = parent
+
+
+def _anchor():
+    """cwd = the hook input's cwd (else the process cwd); env = the environment the resolver reads.
+    The host's project dir is handed on as DO_IT_PROJECT_DIR (never as the explicit project option:
+    that would bypass A5, so a session opened at a plain parent folder could not follow cwd into a
+    repository), and only when it is a git checkout. An already-set DO_IT_PROJECT_DIR is left alone."""
+    cwd = _CTX["cwd"] or os.getcwd()
+    env = dict(os.environ)
+    host = env.get("CLAUDE_PROJECT_DIR")
+    if not env.get("DO_IT_PROJECT_DIR") and host and _in_git_checkout(host):
+        env["DO_IT_PROJECT_DIR"] = host
+    return cwd, env
+
+
+def state_dir():
+    """The ONE build state folder (new or legacy, never split). Memoized per invocation."""
+    if _CTX["state"] is None:
+        try:
+            import do_it_paths
+            cwd, env = _anchor()
+            r = do_it_paths.stage_dir_active("build", cwd=cwd, kind="state", env=env)
+            notice = do_it_paths.stage_notice(r)
+            if notice:
+                sys.stderr.write(notice + "\n")
+            _CTX["state"] = r["dir"]
+        except Exception:
+            _CTX["state"] = LEGACY_STATE
+    return _CTX["state"]
+
+
+def strip_frontmatter(text):
+    """Drop a leading OKF frontmatter block so its keys never count as content."""
+    lines = text.split("\n")
+    if lines and lines[0].strip() == "---":
+        for i in range(1, len(lines)):
+            if lines[i].strip() == "---":
+                return "\n".join(lines[i + 1:])
+    return text
 
 
 def log(msg):
     try:
-        os.makedirs(os.path.dirname(LOG_PATH), exist_ok=True)
-        with open(LOG_PATH, "a") as f:
+        path = os.path.join(state_dir(), "hooks.log")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a") as f:
             f.write("%s [turn-end-gate] %s\n" % (datetime.now(timezone.utc).isoformat(), msg))
     except Exception:
         pass
@@ -59,19 +123,22 @@ def last_assistant_text(transcript_path):
 
 
 def dod_unfinished():
-    """DoD state per the hardened-mode convention: .taskstate/dod.md is a
-    checkbox list, one line per criterion. Missing file -> unknown -> fail-open."""
-    path = os.path.join(".taskstate", "dod.md")
+    """DoD state per the hardened-mode convention: dod.md in the build state folder
+    is a checkbox list, one line per criterion (after an optional OKF frontmatter
+    block). Missing file -> unknown -> fail-open."""
+    path = os.path.join(state_dir(), "dod.md")
     if not os.path.exists(path):
         return False
     with open(path) as f:
-        return "- [ ]" in f.read()
+        return "- [ ]" in strip_frontmatter(f.read())
 
 
 def main():
     if os.environ.get("BUILD_IT_HOOKS_DISABLED") == "1" or os.environ.get("FABLE_IT_HOOKS_DISABLED") == "1":
         return
     data = json.load(sys.stdin)
+    if isinstance(data.get("cwd"), str) and data["cwd"]:
+        _CTX["cwd"] = data["cwd"]
     if data.get("stop_hook_active"):
         return  # never loop on our own bounce
     text = last_assistant_text(data["transcript_path"])
@@ -85,9 +152,9 @@ def main():
     if is_promise and dod_unfinished():
         reason = (
             "Turn-end gate (build-it hardened mode): the final paragraph is a "
-            "promise/plan but .taskstate/dod.md shows unfinished DoD criteria. "
+            "promise/plan but %s shows unfinished DoD criteria. "
             "Execute the promised work now with tool calls, or report BLOCKED "
-            "with the reason. Never end a turn on a promise."
+            "with the reason. Never end a turn on a promise." % os.path.join(state_dir(), "dod.md")
         )
         log("BLOCK: promise pattern in final paragraph + unfinished DoD")
         print(json.dumps({"decision": "block", "reason": reason}))

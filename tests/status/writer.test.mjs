@@ -261,10 +261,10 @@ test('sessions, pieces, owner and blocked clearing', () => {
   assert.equal(s.w(['session', 'add', '--session-id', 'S2', '--alias', 'a', '--name', 'n', '--role', 'build', '--by', 'build-it']).code, 1);
   refused(s, s.w(['piece', 'Core', '--whats-left', '40% left', '--by', 'build-it']), /percent/);
   assert.equal(s.w(['piece', 'Core', '--status', 'in-progress', '--whats-left', 'two tasks', '--by', 'build-it']).code, 0);
-  s.w(['set', 'T-1', '--status', 'blocked', '--blocked-on', 'x', '--owner', 'Fernando', '--by', 'build-it']);
+  s.w(['set', 'T-1', '--status', 'blocked', '--blocked-on', 'x', '--owner', 'Maintainer', '--by', 'build-it']);
   s.w(['set', 'T-1', '--status', 'in-progress', '--by', 'build-it']);
   assert.equal(s.task('T-1').blocked_on, null);
-  assert.equal(s.task('T-1').owner, 'Fernando');
+  assert.equal(s.task('T-1').owner, 'Maintainer');
   assert.equal(s.w(['validate']).code, 0);
 });
 
