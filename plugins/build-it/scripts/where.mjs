@@ -7,7 +7,9 @@
 //                                    ignore it, print the one .gitignore line to add (stderr; .gitignore is never edited)
 //   node where.mjs lock            the held RUNLOCK path, or nothing (exit 1) when no run holds one
 //   node where.mjs --json          everything as JSON
-//   --project DIR                  anchor (default: DO_IT_PROJECT_DIR, then the host's project dir, then cwd)
+//   --project DIR                  an explicit repo the user named (wins over everything). Default anchor: DO_IT_PROJECT_DIR
+//                                  (A5: ignored when cwd is in a different repo), then cwd. To anchor on the session's
+//                                  project directory run: DO_IT_PROJECT_DIR=<session dir> node where.mjs ...
 // A project that still has the old folders (.taskstate/, .build-it-reports/) keeps using them until
 // `do-it migrate`; the legacy notice goes to stderr so stdout stays a plain path.
 // Authored by DevOtts (https://github.com/DevOtts).
@@ -15,13 +17,28 @@ import cp from 'node:child_process';
 import fs, { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stageDirActive, heldLock, ensureDir } from '../lib/do-it-paths.mjs';
+import { stageDirActive, stageNotice, heldLock, ensureDir } from '../lib/do-it-paths.mjs';
 
+// True when dir is inside a git checkout (a .git folder or file at dir or above).
+function inGitCheckout(dir) {
+  let d = path.resolve(dir);
+  for (;;) {
+    if (fs.existsSync(path.join(d, '.git'))) return true;
+    const up = path.dirname(d);
+    if (up === d) return false;
+    d = up;
+  }
+}
+
+// --project is for a folder the user named explicitly and always wins. The host's project dir is never passed as
+// `project` (that would bypass A5): it is handed to the resolver as DO_IT_PROJECT_DIR, and only when it is a git
+// checkout, exactly as the hooks do, so where.mjs and the hooks name the same folder.
 export function anchor(argv = process.argv.slice(2), env = process.env) {
   const i = argv.indexOf('--project');
   if (i > -1 && argv[i + 1]) return { project: argv[i + 1] };
-  // DO_IT_PROJECT_DIR is read by the resolver itself; the host's project dir is the next anchor.
-  if (!env.DO_IT_PROJECT_DIR && env.CLAUDE_PROJECT_DIR) return { project: env.CLAUDE_PROJECT_DIR, cwd: process.cwd() };
+  if (!env.DO_IT_PROJECT_DIR && env.CLAUDE_PROJECT_DIR && inGitCheckout(env.CLAUDE_PROJECT_DIR)) {
+    return { env: { ...env, DO_IT_PROJECT_DIR: env.CLAUDE_PROJECT_DIR } };
+  }
   return {};
 }
 
@@ -55,14 +72,14 @@ if (isMain) {
   const argv = process.argv.slice(2);
   if (argv.includes('--create') && argv.includes('reports')) {
     const c = createReports(anchor(argv));
-    if (c.legacy) console.error(`legacy folder ${c.dir} in use — run do-it migrate`);
+    if (c.legacy) console.error(stageNotice(c));
     if (c.hint) console.error(`git does not ignore ${c.dir}: add this line to .gitignore: ${c.hint}`);
     console.log(c.dir);
     process.exit(0);
   }
   const r = where(anchor(argv));
   const want = argv.find((a) => ['state', 'reports', 'lock'].includes(a));
-  for (const v of [r.state, r.reports]) if (v.legacy) console.error(`legacy folder ${v.dir} in use — run do-it migrate`);
+  for (const v of [r.state, r.reports]) { const n = stageNotice(v); if (n) console.error(n); };
   if (argv.includes('--json')) console.log(JSON.stringify(r, null, 2));
   else if (want === 'lock') { if (r.lock) console.log(r.lock); process.exitCode = r.lock ? 0 : 1; }
   else if (want) console.log(r[want].dir);

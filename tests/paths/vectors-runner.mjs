@@ -58,7 +58,7 @@ function normalize(root, v) {
   const rel = relTo(root);
   if (v && v.error) return { error: true };
   if (Array.isArray(v)) return v.map(rel);
-  if (v && typeof v === 'object') return { dir: rel(v.dir), legacy: v.legacy, readOnly: (v.readOnly || []).map(rel) };
+  if (v && typeof v === 'object') return { dir: rel(v.dir), legacy: v.legacy, ...(v.nested ? { nested: true } : {}), readOnly: (v.readOnly || []).map(rel) };
   return rel(v);
 }
 
@@ -145,6 +145,7 @@ export function runVectors({ vectorsFile, js, pyDir = null, python = 'python3', 
       fs.rmSync(root, { recursive: true, force: true });
     }
   }
-  const failures = results.filter((r) => JSON.stringify(r.got) !== JSON.stringify(r.want));
+  const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+  const failures = results.filter((r) => canon(r.got) !== canon(r.want));
   return { python: py, results, failures, cases: vectors.cases.length };
 }
