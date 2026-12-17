@@ -101,4 +101,14 @@ out=$(cd "$d" && echo "garbage" | python3 "$HOOKS/turn-end-gate.py"); rc=$?
 assert "T22d(bonus): turn-end gate fails open on garbage input" $?
 
 ########################################
+# MV — menu-visibility.mjs (SessionStart; node --test)
+########################################
+if command -v node >/dev/null 2>&1; then
+  node --test "$HOOKS/tests/menu-visibility.test.mjs" >"$TMP/mv.out" 2>&1
+  assert "MV-01..10: menu-visibility node tests" $?
+else
+  echo "skip: node not found, menu-visibility tests not run"
+fi
+
+########################################
 if [ $fail -eq 0 ]; then echo "ALL HOOK TESTS PASS"; else echo "HOOK TESTS FAIL"; exit 1; fi
