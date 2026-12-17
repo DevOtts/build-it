@@ -116,3 +116,20 @@ test('MV-11 a symlinked config dir still counts as the plugin cache', () => {
   symlinkSync(h.config, link);
   assert.equal(run({ root: h.root, skill: SKILL, env: { CLAUDE_CONFIG_DIR: link }, project: '/nowhere' }), 'written');
 });
+
+test('MV-12 multi-skill plugin: every skill is hidden with do-it and restored without; dirs without SKILL.md are ignored', () => {
+  const h = home({ doIt: 'user', enabled: true });
+  const mk = (n, body) => { mkdirSync(join(h.root, 'skills', n), { recursive: true }); if (body) writeFileSync(join(h.root, 'skills', n, 'SKILL.md'), body); };
+  mk('helper-a', '---\nname: helper-a\ndescription: a\n---\nbody');
+  mk('helper-b', '---\nname: helper-b\ndescription: b\n---\nbody');
+  mk('references');
+  writeFileSync(join(h.root, 'skills', 'references', 'notes.md'), 'not a skill');
+  const read = (n) => readFileSync(join(h.root, 'skills', n, 'SKILL.md'), 'utf8');
+  assert.equal(run({ root: h.root, skill: SKILL, env: h.env, project: '/nowhere' }), 'written');
+  for (const n of [SKILL, 'helper-a', 'helper-b']) assert.match(read(n), /\nuser-invocable: false\n---\n/);
+  assert.equal(readFileSync(join(h.root, 'skills', 'references', 'notes.md'), 'utf8'), 'not a skill');
+  assert.equal(run({ root: h.root, skill: SKILL, env: h.env, project: '/nowhere' }), 'unchanged');
+  writeFileSync(join(h.config, 'settings.json'), JSON.stringify({ enabledPlugins: { 'do-it@devotts': false } }));
+  assert.equal(run({ root: h.root, skill: SKILL, env: h.env, project: '/nowhere' }), 'written');
+  for (const n of [SKILL, 'helper-a', 'helper-b']) assert.match(read(n), /\nuser-invocable: true\n/);
+});

@@ -106,7 +106,7 @@ build-it ships as both a **Claude Code plugin** and a standard repo-root **`SKIL
 /plugin install build-it@build-it
 ```
 
-**Slash menu.** If the do-it conductor plugin is installed and enabled, a `SessionStart` hook hides `/build-it` from the `/` menu (do-it offers it as `/do-it:build-it`; the skill still auto-activates). Without do-it, `/build-it` stays available. Force either way with `IT_COMPANION_MENU=show|hide`; the hook only edits the installed plugin-cache copy.
+**Slash menu.** If the do-it conductor plugin is installed and enabled, a `SessionStart` hook hides `/build-it` and its helper skills (`iterate`, `launch`, `full-qa`, `chrome-cdp-control`) from the `/` menu (do-it offers the lifecycle skill as `/do-it:build-it`; the skills still auto-activate and the model can still call them). Without do-it, they stay available. Force either way with `IT_COMPANION_MENU=show|hide`; the hook only edits the installed plugin-cache copy.
 
 The marketplace name `build-it` comes from the `name` field in [marketplace.json](.claude-plugin/marketplace.json). This is the **only** target that gets the full bundle — the conductor *plus* `launch`, `iterate`, `full-qa` and `chrome-cdp-control`, with slash-command invocation and auto-activation. (Skills-CLI alternative: `npx skills add DevOtts/build-it -a claude-code`.)
 
