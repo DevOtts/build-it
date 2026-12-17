@@ -72,7 +72,20 @@ export function movedEvidence(repoRoot, implDir, relPath) {
   return path.relative(repoRoot, d).split(path.sep).join('/') + norm.slice(oldRel.length);
 }
 
-// Evidence must be a repo-relative regular, non-empty file under the impl folder or any .taskstate dir.
+// Build run state folders evidence may live in (one-home CONTRACT section 3): the new
+// .do-it/build/state/ of any checkout, and the legacy .taskstate/ an un-migrated project still uses.
+// Matched on path segments of the real path, so a .taskstate link left by `do-it migrate` resolves to the new one.
+export function underBuildState(relParts) {
+  const dirs = relParts.slice(0, -1);
+  if (dirs.includes('.taskstate')) return true;
+  for (let i = 0; i + 2 < dirs.length; i++) {
+    if (dirs[i] === '.do-it' && dirs[i + 1] === 'build' && dirs[i + 2] === 'state') return true;
+  }
+  return false;
+}
+
+// Evidence must be a repo-relative regular, non-empty file under the impl folder or a build state dir
+// (.do-it/build/state/, or the legacy .taskstate/).
 export function checkEvidence(repoRoot, implDir, relPath, { verdictFor } = {}) {
   if (!isStr(relPath) || relPath.trim() === '') return { ok: false, reason: 'evidence path is empty' };
   if (/[\\/]$/.test(relPath)) return { ok: false, reason: `evidence path must name a file, not end in a separator: ${relPath}` };
@@ -88,9 +101,8 @@ export function checkEvidence(repoRoot, implDir, relPath, { verdictFor } = {}) {
   if (!rRoot || !within(rRoot, rAbs)) return { ok: false, reason: `evidence resolves outside the repo: ${relPath}` };
   const rImpl = implDir ? real(implDir) : null;
   const relReal = path.relative(rRoot, rAbs).split(path.sep);
-  const underTaskstate = relReal.slice(0, -1).includes('.taskstate');
-  if (!(rImpl && within(rImpl, rAbs)) && !underTaskstate) {
-    return { ok: false, reason: `evidence must live under the implementation folder or a .taskstate dir: ${relPath}` };
+  if (!(rImpl && within(rImpl, rAbs)) && !underBuildState(relReal)) {
+    return { ok: false, reason: `evidence must live under the implementation folder or a build state dir (.do-it/build/state/, or legacy .taskstate/): ${relPath}` };
   }
   let st;
   try { st = fs.statSync(rAbs); } catch { return { ok: false, reason: `evidence file does not exist: ${relPath}` }; }
