@@ -18,7 +18,7 @@ holder per tree. Projects not yet migrated keep their old folder (`.taskstate/`)
 `do-it migrate`; the scripts pick the right one. A lock counts as **held if it exists in
 either location** (the new folder or the legacy one), so a run on the new layout still
 sees a lock an older run left in `.taskstate/`: check with
-`node "<plugin root>/scripts/where.mjs" lock` (prints the held path, exit 1 when none)
+`node "<plugin root>/scripts/where.mjs" lock --project "<session project dir>"` (prints the held path, exit 1 when none)
 and read liveness from that file. Each git worktree has its own build state folder, so
 lanes in separate worktrees never contend for one RUNLOCK.
 
@@ -28,7 +28,7 @@ lanes in separate worktrees never contend for one RUNLOCK.
 ```
 
 - **Acquire atomically** at run start (Step 1): create the file with exclusive-create
-  semantics — `(set -C; printf '%s' "$json" > "$S/RUNLOCK")` with `S` the active state folder (`where.mjs state`; shell noclobber)
+  semantics — `mkdir -p "$S" && (set -C; printf '%s' "$json" > "$S/RUNLOCK")` with `S` the active state folder (`where.mjs state`; shell noclobber)
   or `O_EXCL` — **never read-then-check-then-write**: two runs starting together must
   not both see "no lock" and both write. If exclusive create isn't available on the
   host, write, then re-read and confirm `owner` is you before touching the tree.

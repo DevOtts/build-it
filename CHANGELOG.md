@@ -33,12 +33,15 @@ Minor release. build-it adopts the do-it "one home" layout: run state and report
 - `plugins/build-it/lib/do-it-paths.mjs` and `plugins/build-it/hooks/do_it_paths.py`: the do-it-paths 1.0.0 resolver
   (JS and Python port), vendored byte-identical from do-it `core/paths` (commit e83e1c5); `tests/paths/vectors.json`
   and `tests/paths/vectors-runner.mjs` with it.
-- `plugins/build-it/scripts/where.mjs`: prints the active state and reports folders and the held RUNLOCK.
+- `plugins/build-it/scripts/where.mjs`: prints the active state and reports folders and the held RUNLOCK. The
+  conductor runs it once at run start with `--project <session project dir>` from the directory the run works in, which
+  is the anchor the hooks use, and hands the absolute `$S`/`$R` to subagents and the bundled skills.
 - OKF v0.3 frontmatter for the Markdown build-it generates: `Build Report`, `Lessons`, `Evidence Ledger`,
   `Decision Log`, `Definition of Done`, `Credentials Notice`; run facts as `x-build-it-*` keys, `x-do-it-run` inside a
   do-it run, `status` lifecycle only.
 - Tests: `tests/paths/paths.test.mjs` (sha256 pins of the vendored files, golden vectors on JS and on the Python port
-  the hooks import, where.mjs legacy/new/both/read-only/lock/worktree cases), `tests/paths/one-home-gate.test.mjs`
+  the hooks import, where.mjs legacy/new/both/read-only/lock/worktree cases, where.mjs-vs-hook parity, `held_lock` in
+  Python), `tests/paths/one-home-gate.test.mjs`
   (grep gate on old folders, OKF template checks), `tests/status/one-home.test.mjs`, and hook cases OH-* in
   `hooks/tests/run-tests.sh`. `tests/lints/run-all.sh` now also runs the node suites.
 

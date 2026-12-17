@@ -19,12 +19,22 @@ const SKIP = [/^CHANGELOG\.md$/, /^delivery\//, /^docs\//, /^\.agents\/history\/
 // A line may name an old folder only to explain the migration or in the legacy fallback itself.
 const LEGACY_CONTEXT = /legacy|migrat|\bold(er)?\b|pre-4\.4\.0|pre-v3\.1\.0|falls? back|fallback|read-only|LEGACY_STATE|REPORT_DIR_PARTS/i;
 // Files allowed to mention an old folder at all (each line still needs LEGACY_CONTEXT). Anything else must be clean.
-const ALLOWED_FILES = new Set([
-  'README.md', 'SKILL.md',
-  'plugins/build-it/hooks/README.md', 'plugins/build-it/hooks/evidence-lint.py', 'plugins/build-it/hooks/turn-end-gate.py',
-  'plugins/build-it/scripts/where.mjs', 'plugins/build-it/scripts/status/README.md', 'plugins/build-it/scripts/status/status-lib.mjs',
-  'plugins/build-it/skills/build-it/SKILL.md', 'plugins/build-it/skills/launch/SKILL.md', 'plugins/build-it/skills/iterate/SKILL.md',
-  'plugins/build-it/skills/full-qa/SKILL.md', 'plugins/build-it/skills/references/parallel-safety.md',
+// Pinned count of old-folder mentions per file: a new mention (even inside an existing paragraph that already says
+// "legacy") fails the gate until it is reviewed and the pin is raised on purpose.
+const ALLOWED_FILES = new Map([
+  ['README.md', 5],
+  ['SKILL.md', 5],
+  ['plugins/build-it/hooks/README.md', 4],
+  ['plugins/build-it/hooks/evidence-lint.py', 6],
+  ['plugins/build-it/hooks/turn-end-gate.py', 3],
+  ['plugins/build-it/scripts/where.mjs', 2],
+  ['plugins/build-it/scripts/status/README.md', 3],
+  ['plugins/build-it/scripts/status/status-lib.mjs', 5],
+  ['plugins/build-it/skills/build-it/SKILL.md', 6],
+  ['plugins/build-it/skills/launch/SKILL.md', 1],
+  ['plugins/build-it/skills/iterate/SKILL.md', 1],
+  ['plugins/build-it/skills/full-qa/SKILL.md', 1],
+  ['plugins/build-it/skills/references/parallel-safety.md', 2],
 ]);
 
 function shippedFiles() {
@@ -45,6 +55,9 @@ test('OH-G1 grep gate: old folders appear only in legacy-compat code and migrati
     });
   }
   assert.deepEqual(bad, []);
+  const counts = {};
+  for (const f of ALLOWED_FILES.keys()) counts[f] = (fs.readFileSync(path.join(REPO, f), 'utf8').match(new RegExp(OLD.source, 'g')) || []).length;
+  assert.deepEqual(counts, Object.fromEntries(ALLOWED_FILES));
 });
 
 test('OH-G1b the scripts write state only through the resolver (no hard-coded old folder in a path join)', () => {
