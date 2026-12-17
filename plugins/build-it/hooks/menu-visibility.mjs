@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// SessionStart hook (Claude Code). Keeps this plugin's lifecycle skill out of the slash menu while the
-// do-it conductor is installed and enabled, because do-it then offers it as /do-it:<stage>. With
-// do-it absent or disabled the skill stays user-invocable, so a standalone install keeps its
-// command. Claude can call the skill either way (user-invocable: false only hides the menu entry).
+// SessionStart hook (Claude Code). Keeps ALL of this plugin's skills (lifecycle and helpers) out of the
+// slash menu while the do-it conductor is installed and enabled, because do-it then offers the
+// lifecycle skill as /do-it:<stage>. With do-it absent or disabled every skill stays user-invocable,
+// so a standalone install keeps its commands. Claude can call the skill either way (user-invocable: false only hides the menu entry).
 //
 // It edits only the installed copy under <config>/plugins/cache/, never a dev checkout, writes only
 // when the value changes, and never fails the session. Override: IT_COMPANION_MENU=show|hide.
@@ -10,7 +10,7 @@
 // and a whole-repo install from a marketplace that points at the repo (root = repo root, the loaded
 // skill is the root SKILL.md, and the repo-root hooks/hooks.json registers this script).
 // The change shows in the menu at once if skills hot-reload, otherwise from the next session.
-import { readFileSync, writeFileSync, renameSync, existsSync, realpathSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, existsSync, realpathSync, readdirSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { pathToFileURL } from 'node:url';
@@ -74,12 +74,18 @@ export function run({ root, skill, env = process.env, project = env.CLAUDE_PROJE
   return wrote ? 'written' : 'unchanged';
 }
 
-// The SKILL.md files that can back the skill: skills/<name>/SKILL.md, and a root SKILL.md whose
-// frontmatter name is <name> (the whole-repo layout).
+// Every SKILL.md the plugin ships: skills/*/SKILL.md (directories without one, such as a shared
+// references/ folder, are ignored), plus a root SKILL.md whose frontmatter name is <skill> (the
+// whole-repo layout). Helper skills are hidden and restored together with the lifecycle skill.
 export function skillFiles(root, skill) {
   const out = [];
-  const nested = join(root, 'skills', skill, 'SKILL.md');
-  if (existsSync(nested)) out.push(nested);
+  const dir = join(root, 'skills');
+  let names = [];
+  try { names = readdirSync(dir).sort(); } catch { /* no skills dir */ }
+  for (const n of names) {
+    const f = join(dir, n, 'SKILL.md');
+    if (existsSync(f)) out.push(f);
+  }
   const top = join(root, 'SKILL.md');
   if (existsSync(top)) {
     const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(top, 'utf8'));

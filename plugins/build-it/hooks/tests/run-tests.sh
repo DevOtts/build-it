@@ -105,7 +105,7 @@ assert "T22d(bonus): turn-end gate fails open on garbage input" $?
 ########################################
 if command -v node >/dev/null 2>&1; then
   node --test "$HOOKS/tests/menu-visibility.test.mjs" >"$TMP/mv.out" 2>&1
-  assert "MV-01..10: menu-visibility node tests" $?
+  assert "MV-01..12: menu-visibility node tests" $?
 else
   echo "skip: node not found, menu-visibility tests not run"
 fi
