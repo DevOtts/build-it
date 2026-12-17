@@ -1,3 +1,5 @@
+> `menu-visibility.mjs` is separate from hardened mode: it is registered by `hooks.json` and runs on `SessionStart` automatically (see the root README, Slash menu).
+
 # build-it hardened mode (optional hooks)
 
 Prose gates are the baseline on every host. On Claude Code you can additionally
