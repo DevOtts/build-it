@@ -182,3 +182,22 @@ test('OH-P11 RUNLOCK held in either location: the Python port agrees (held_lock)
     assert.equal(js.heldLock('build', 'RUNLOCK', { cwd: p, env: {}, kind: 'state' }), loc ? path.join(p, ...loc.split('/')) : null);
   }
 });
+
+test('OH-P12 reports --create: makes the folder once and prints the .gitignore line only when git would track it', () => {
+  const root = fixture({ repos: ['p', 'q'], files: { 'q/.gitignore': '# do-it one-home (migrate)\n.do-it/build/reports/\n' } });
+  const p = path.join(root, 'p');
+  const a = where(p, ['reports', '--create']);
+  assert.equal(a.code, 0);
+  assert.equal(a.out, path.join(p, '.do-it', 'build', 'reports'));
+  assert.ok(fs.statSync(a.out).isDirectory());
+  assert.match(a.err, /add this line to \.gitignore: \.do-it\/build\/reports\/$/m);
+  assert.equal(fs.existsSync(path.join(p, '.gitignore')), false, '.gitignore is never edited');
+  assert.doesNotMatch(where(p, ['reports', '--create']).err, /gitignore/, 'only on first creation');
+  const q = path.join(root, 'q');
+  assert.doesNotMatch(where(q, ['reports', '--create']).err, /gitignore/, 'already ignored: no hint');
+  // a legacy-only project keeps its old folder and gets no new one
+  const l = fixture({ repos: ['l'], files: { 'l/.build-it-reports/lessons.md': 'x\n' } });
+  const lr = where(path.join(l, 'l'), ['reports', '--create']);
+  assert.equal(lr.out, path.join(l, 'l', '.build-it-reports'));
+  assert.equal(fs.existsSync(path.join(l, 'l', '.do-it')), false);
+});

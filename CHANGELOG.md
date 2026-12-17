@@ -13,8 +13,14 @@ Minor release. build-it adopts the do-it "one home" layout: run state and report
 - Run state moves from `.taskstate/` to `.do-it/build/state/` (`evidence.md`, `progress-*`, `features-*`, `dod.md`,
   `decisions.md`, `grounding.md`, `run-memory.md`, `RUNLOCK`, `hooks.log`, `results/`, `ok.md`). It is per checkout:
   a run in a git worktree keeps its own folder, so parallel runs never mix evidence or contend for one RUNLOCK.
-- Reports move from `.build-it-reports/` to `.do-it/build/reports/` (`report.md`, `lessons.md`, the credentials
-  artifact, now named `CREDENTIALS.md`), shared through the main checkout. `.fable-it-reports/` stays read-only legacy.
+- Reports move from `.build-it-reports/` to `.do-it/build/reports/`, shared through the main checkout, so they are
+  named per run: `REPORT-<run-slug>.md` and `CREDENTIALS-<run-slug>.md` (run slug = the do-it run id, else
+  `<UTC YYYYMMDD-HHMM>-<goal words>`), and `lessons.md` gets one `## <date> · <run-slug>` section per run. Parallel
+  runs in separate worktrees never write the same file. evidence-lint lints every `REPORT-<run-slug>.md` (and a
+  pre-4.4.0 `report.md`). `.fable-it-reports/` stays read-only legacy.
+- `where.mjs reports --create` creates the reports folder; on first creation in a project whose `.gitignore` does not
+  cover it, it prints the one line to add. build-it never edits `.gitignore`. The credentials artifact is still checked
+  with `git check-ignore`; when not ignored it is written but never staged, and the line leads the report's next actions.
 - Projects not yet migrated keep their old folder until `do-it migrate`: the folder is chosen per directory, never per
   file, so nothing is split; a `legacy folder <dir> in use — run do-it migrate` notice is printed (stderr). A RUNLOCK
   in either the old or the new folder counts as held.
@@ -39,6 +45,10 @@ Minor release. build-it adopts the do-it "one home" layout: run state and report
 - OKF v0.3 frontmatter for the Markdown build-it generates: `Build Report`, `Lessons`, `Evidence Ledger`,
   `Decision Log`, `Definition of Done`, `Credentials Notice`; run facts as `x-build-it-*` keys, `x-do-it-run` inside a
   do-it run, `status` lifecycle only.
+- Public-repo hygiene: tests no longer name a person, an absolute home path or a private project. The real-board
+  migration cases in `tests/status/migrate.test.mjs` run only when `BUILD_IT_REAL_ROOT` points at a do-it checkout
+  (skipped otherwise); the private second-board case is removed; `tests/status/real/real-verify.mjs` takes
+  `--board2 <STATUS.md>` for its second real board instead of a named private project.
 - Tests: `tests/paths/paths.test.mjs` (sha256 pins of the vendored files, golden vectors on JS and on the Python port
   the hooks import, where.mjs legacy/new/both/read-only/lock/worktree cases, where.mjs-vs-hook parity, `held_lock` in
   Python), `tests/paths/one-home-gate.test.mjs`

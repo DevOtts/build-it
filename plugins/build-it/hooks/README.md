@@ -11,7 +11,7 @@ run), log every firing to `hooks.log` in the build state folder, and can be disa
 | Hook | Event | What it enforces |
 |---|---|---|
 | `turn-end-gate.py` | `Stop` | Final paragraph is a promise/plan ("I'll …", "Next I will …", "Let me know when …") while `.do-it/build/state/dod.md` shows unfinished criteria → stop is blocked with a bounce message: execute the promise or report BLOCKED. An honest BLOCKED report is a valid terminal state and always allowed. |
-| `evidence-lint.py` | `PreToolUse` (Write\|Edit) | Writing `.do-it/build/reports/report.md` with any row marked VERIFIED whose evidence cell is empty or matches nothing in `.do-it/build/state/evidence.md` (its OKF frontmatter is ignored) → the write is rejected, naming the offending rows. |
+| `evidence-lint.py` | `PreToolUse` (Write\|Edit) | Writing a build report — `.do-it/build/reports/REPORT-<run-slug>.md` (or a pre-4.4.0 `report.md`) — with any row marked VERIFIED whose evidence cell is empty or matches nothing in `.do-it/build/state/evidence.md` (its OKF frontmatter is ignored) → the write is rejected, naming the offending rows. |
 
 ## Where the hooks look
 
