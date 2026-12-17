@@ -231,9 +231,9 @@ Since 4.4.0 build-it keeps everything under the project's one `.do-it/` home, sh
 | Folder | What | Scope |
 |---|---|---|
 | `.do-it/build/state/` | run state: `evidence.md`, `decisions.md`, `dod.md`, `grounding.md`, `run-memory.md`, `progress-*`, `features-*`, `RUNLOCK`, `hooks.log`, `results/` | per checkout: a run in a git worktree keeps its own, so parallel runs never mix evidence or share a lock |
-| `.do-it/build/reports/` | `report.md`, `lessons.md`, the credentials artifact | the main checkout |
+| `.do-it/build/reports/` | `REPORT-<run-slug>.md`, `CREDENTIALS-<run-slug>.md` (one per run), `lessons.md` (one section appended per run) | the main checkout, shared by its worktrees: per-run names keep parallel runs apart |
 
-Projects not yet migrated keep their old folder (`.taskstate/`, `.build-it-reports/`) until `do-it migrate`; the scripts pick the right one and say `legacy folder … in use — run do-it migrate`. A `RUNLOCK` in either the old or the new folder blocks a second run. `.fable-it-reports/` (pre-v3.1.0) is only read, never written. `node plugins/build-it/scripts/where.mjs` prints the folders a run in the current directory would use. The reports, the ledger, decisions and the DoD carry OKF v0.3 frontmatter (`type: Build Report`, `Evidence Ledger`, …) so other tools can index them.
+Projects not yet migrated keep their old folder (`.taskstate/`, `.build-it-reports/`) until `do-it migrate`; the scripts pick the right one and say `legacy folder … in use — run do-it migrate`. A `RUNLOCK` in either the old or the new folder blocks a second run. `.fable-it-reports/` (pre-v3.1.0) is only read, never written. `node plugins/build-it/scripts/where.mjs` prints the folders a run in the current directory would use. When build-it first creates `.do-it/build/reports/` in a project whose `.gitignore` does not cover it, it prints the one line to add (`.do-it/build/reports/`); it never edits `.gitignore`. The reports, the ledger, decisions and the DoD carry OKF v0.3 frontmatter (`type: Build Report`, `Evidence Ledger`, …) so other tools can index them.
 
 ## What's bundled
 

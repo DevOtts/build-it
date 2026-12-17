@@ -160,7 +160,7 @@ assert "OH-N3: an empty .do-it/build/state/ keeps the project on .taskstate/" $?
 mk_oh_e() { # dir, report, ledger
   local d="$TMP/$1"; mkdir -p "$d/.do-it/build/state" "$d/.do-it/build/reports"
   printf '%s\n' "$3" > "$d/.do-it/build/state/evidence.md"
-  python3 -c 'import json, sys, os; d, r = sys.argv[1], sys.argv[2]; json.dump({"tool_name": "Write", "cwd": d, "tool_input": {"file_path": os.path.join(d, ".do-it", "build", "reports", "report.md"), "content": r}}, open(os.path.join(d, "stdin.json"), "w"))' "$d" "$2"
+  python3 -c 'import json, sys, os; d, r = sys.argv[1], sys.argv[2]; json.dump({"tool_name": "Write", "cwd": d, "tool_input": {"file_path": os.path.join(d, ".do-it", "build", "reports", "REPORT-20261217-0200-webhook.md"), "content": r}}, open(os.path.join(d, "stdin.json"), "w"))' "$d" "$2"
 }
 REPORT_OK="---
 type: Build Report
@@ -172,7 +172,7 @@ title: \"Build Report\"
 mk_oh_e ohe1 "$REPORT_OK" "### Criterion 1 · SELECT count(*) FROM events WHERE source='webhook-test' → PASS"
 out=$(cd "$TMP/ohe1" && python3 "$HOOKS/evidence-lint.py" < stdin.json 2>/dev/null); rc=$?
 [ -z "$out" ] && [ $rc -eq 0 ] && [ ! -e "$TMP/ohe1/.taskstate" ] && grep -q "allow report write" "$TMP/ohe1/.do-it/build/state/hooks.log"
-assert "OH-E1: report in .do-it/build/reports/ matched against .do-it/build/state/evidence.md passes" $?
+assert "OH-E1: REPORT-<run>.md in .do-it/build/reports/ matched against .do-it/build/state/evidence.md passes" $?
 mk_oh_e ohe2 "| 1 | webhook writes row | VERIFIED |  |" "(empty ledger)"
 out=$(cd "$TMP/ohe2" && python3 "$HOOKS/evidence-lint.py" < stdin.json 2>/dev/null); rc=$?
 echo "$out" | grep -q '"permissionDecision": "deny"' && echo "$out" | grep -q ".do-it/build/state/evidence.md" && [ $rc -eq 0 ]
@@ -190,10 +190,10 @@ assert "OH-E3: words in the ledger's frontmatter do not count as evidence" $?
 # OH-E4: a relocated home (DO_IT_HOME) is still recognised as the reports folder
 d="$TMP/ohe4"; mkdir -p "$d/proj" "$d/home/build/reports" "$d/home/build/state"
 printf 'nothing\n' > "$d/home/build/state/evidence.md"
-python3 -c 'import json, sys, os; d = sys.argv[1]; json.dump({"cwd": os.path.join(d, "proj"), "tool_input": {"file_path": os.path.join(d, "home", "build", "reports", "report.md"), "content": "| 1 | x | VERIFIED |  |"}}, open(os.path.join(d, "stdin.json"), "w"))' "$d"
+python3 -c 'import json, sys, os; d = sys.argv[1]; json.dump({"cwd": os.path.join(d, "proj"), "tool_input": {"file_path": os.path.join(d, "home", "build", "reports", "REPORT-r1.md"), "content": "| 1 | x | VERIFIED |  |"}}, open(os.path.join(d, "stdin.json"), "w"))' "$d"
 out=$(cd "$d/proj" && DO_IT_HOME="$d/home" python3 "$HOOKS/evidence-lint.py" < "$d/stdin.json" 2>/dev/null); rc=$?
 echo "$out" | grep -q '"permissionDecision": "deny"' && [ $rc -eq 0 ] && [ -f "$d/home/build/state/hooks.log" ]
-assert "OH-E4: report.md under a relocated DO_IT_HOME is linted against that home's ledger" $?
+assert "OH-E4: REPORT-<run>.md under a relocated DO_IT_HOME is linted against that home's ledger" $?
 
 # OH-E5: a report.md outside every reports folder is not linted (and spawns no resolver work that fails)
 d="$TMP/ohe5"; mkdir -p "$d/docs"
@@ -201,6 +201,18 @@ python3 -c 'import json, sys, os; d = sys.argv[1]; json.dump({"cwd": d, "tool_in
 out=$(cd "$d" && python3 "$HOOKS/evidence-lint.py" < "$d/stdin.json" 2>/dev/null); rc=$?
 [ -z "$out" ] && [ $rc -eq 0 ] && [ ! -e "$d/.do-it" ] && [ ! -e "$d/.taskstate" ]
 assert "OH-E5: docs/report.md is not a build report (allowed, nothing created)" $?
+
+# OH-E6: two parallel runs' per-run reports are each linted; a lessons.md write is not a report
+d="$TMP/ohe6"; mkdir -p "$d/.do-it/build/reports" "$d/.do-it/build/state"; printf 'nothing\n' > "$d/.do-it/build/state/evidence.md"
+for name in REPORT-run-a.md REPORT-run-b.md lessons.md REPORT-.md; do
+  python3 -c 'import json, sys, os; d, n = sys.argv[1], sys.argv[2]; json.dump({"cwd": d, "tool_input": {"file_path": os.path.join(d, ".do-it", "build", "reports", n), "content": "| 1 | x | VERIFIED |  |"}}, open(os.path.join(d, n + ".json"), "w"))' "$d" "$name"
+done
+ra=$(cd "$d" && python3 "$HOOKS/evidence-lint.py" < "$d/REPORT-run-a.md.json" 2>/dev/null)
+rb=$(cd "$d" && python3 "$HOOKS/evidence-lint.py" < "$d/REPORT-run-b.md.json" 2>/dev/null)
+rl=$(cd "$d" && python3 "$HOOKS/evidence-lint.py" < "$d/lessons.md.json" 2>/dev/null)
+re=$(cd "$d" && python3 "$HOOKS/evidence-lint.py" < "$d/REPORT-.md.json" 2>/dev/null)
+echo "$ra" | grep -q deny && echo "$rb" | grep -q deny && [ -z "$rl" ] && [ -z "$re" ]
+assert "OH-E6: every REPORT-<run>.md is linted; lessons.md and a slug-less REPORT-.md are not reports" $?
 
 # OH-W1: parallel runs in git worktrees keep separate build state (R3/R4)
 d="$TMP/ohw1"; mkdir -p "$d/main"; gitq -C "$d/main" init -q; gitq -C "$d/main" commit -q --allow-empty -m init

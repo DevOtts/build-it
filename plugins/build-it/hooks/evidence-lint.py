@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """build-it hardened mode — evidence lint (Claude Code PreToolUse hook on Write|Edit).
 
-When the final report (report.md in the build reports folder) is written,
+When the final report (REPORT-<run-slug>.md in the build reports folder; the
+pre-4.4.0 single report.md is still recognised) is written,
 rejects any DoD row marked VERIFIED whose evidence cell is empty or has no
 matching entry in evidence.md in the build state folder. Fail-open: any script
 error allows the write and logs to hooks.log in the build state folder.
@@ -93,9 +94,14 @@ def _real(p):
     return os.path.realpath(p) if os.path.exists(p) else p
 
 
+def is_report_name(name):
+    """REPORT-<run-slug>.md (one per run, so parallel worktree runs never share a file), or report.md (pre-4.4.0)."""
+    return name == "report.md" or (name.startswith("REPORT-") and name.endswith(".md") and len(name) > len("REPORT-.md"))
+
+
 def is_report_write(file_path):
-    # Cheap test first: most writes are not a report.md, and those must not spawn git.
-    if os.path.basename(file_path) != "report.md":
+    # Cheap test first: most writes are not a build report, and those must not spawn git.
+    if not is_report_name(os.path.basename(file_path)):
         return False
     if any(part in file_path for part in REPORT_DIR_PARTS):
         return True

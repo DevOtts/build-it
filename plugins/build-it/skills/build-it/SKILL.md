@@ -41,9 +41,9 @@ build-it keeps run state and reports under the project's one `.do-it/` home:
 | Folder | Holds | Scope |
 |---|---|---|
 | `.do-it/build/state/` | `grounding.md`, `decisions.md`, `evidence.md`, `run-memory.md`, `dod.md`, `breakdown-*.md`, `features-*.json`, `progress-*.md`, `RUNLOCK`, `hooks.log`, `results/` | the current checkout: a run in a git worktree keeps its own, so parallel runs never merge their evidence or collide on the lock |
-| `.do-it/build/reports/` | `report.md`, `lessons.md`, the credentials artifact | the main checkout (shared by its worktrees) |
+| `.do-it/build/reports/` | `REPORT-<run-slug>.md`, `CREDENTIALS-<run-slug>.md` (one per run), `lessons.md` (one section appended per run) | the main checkout (shared by its worktrees, which is why every per-run file carries the run slug) |
 
-Resolve both once **at run start** (before Step 0 reads lessons and before the interlock gate takes the lock), from the directory the run works in (the worktree, for a worktree run), passing the session's project directory so you get exactly the folders the hardened-mode hooks read: set `P=${CLAUDE_PLUGIN_ROOT}/scripts/where.mjs` and `PROJ=<the session's project directory>`, then `S=$(node "$P" state --project "$PROJ")` and `R=$(node "$P" reports --project "$PROJ")`; record both absolute paths in `grounding.md` at Step 2 and reuse them for the whole run, even after a `cd`. Subagents and the bundled skills get `$S` and `$R` in their handoff instead of resolving again. Every `.do-it/build/state/` path below means `$S`, every `.do-it/build/reports/` path means `$R`. Projects not yet migrated keep their old folder (e.g. `.taskstate/`, `.build-it-reports/`) until `do-it migrate`; the scripts pick the right one (and print `legacy folder … in use — run do-it migrate` once). Never write to both, never create the old folders in a project that has none. A legacy `.fable-it-reports/` (pre-v3.1.0 runs) is read-only: `node "$P"` lists it as `also read`; read its `lessons.md`, never write there.
+Resolve both once **at run start** (before Step 0 reads lessons and before the interlock gate takes the lock), from the directory the run works in (the worktree, for a worktree run), passing the session's project directory so you get exactly the folders the hardened-mode hooks read: set `P=${CLAUDE_PLUGIN_ROOT}/scripts/where.mjs` and `PROJ=<the session's project directory>`, then `S=$(node "$P" state --project "$PROJ")` and `R=$(node "$P" reports --project "$PROJ")`; record both absolute paths in `grounding.md` at Step 2 and reuse them for the whole run, even after a `cd`. Subagents and the bundled skills get `$S` and `$R` in their handoff instead of resolving again. Pick the **run slug** once at the same time and record it in `grounding.md`: the do-it run id when one is known (`DO_IT_RUN_ID`), else `<UTC YYYYMMDD-HHMM>-<goal in 3–5 kebab-case words>` (e.g. `20261217-0214-shopify-analytics-sync`). Two runs never share a slug, so parallel runs in separate worktrees never write the same report file. Every `.do-it/build/state/` path below means `$S`, every `.do-it/build/reports/` path means `$R`. Projects not yet migrated keep their old folder (e.g. `.taskstate/`, `.build-it-reports/`) until `do-it migrate`; the scripts pick the right one (and print `legacy folder … in use — run do-it migrate` once). Never write to both, never create the old folders in a project that has none. A legacy `.fable-it-reports/` (pre-v3.1.0 runs) is read-only: `node "$P"` lists it as `also read`; read its `lessons.md`, never write there.
 
 ## The run-state contract
 
@@ -56,9 +56,9 @@ Created at Step 2, all in `.do-it/build/state/` (run state never goes in `.claud
 | `evidence.md` | **the evidence ledger**: one entry per criterion per verification attempt — timestamp · command · quoted output · verdict |
 | `run-memory.md` | failed approaches (never retry blind), env quirks, decision rationale, surprises, delegation tier log |
 
-Cross-run memory: at the end of the run, roll durable lessons into `.do-it/build/reports/lessons.md`; read it at Step 0 of every future run on the same project. A legacy `.fable-it-reports/lessons.md` (pre-v3.1.0 runs) may be read for lessons, read-only; never create or write `.fable-it-reports/`.
+Cross-run memory: at the end of the run, roll durable lessons into `.do-it/build/reports/lessons.md` by appending one section headed `## <YYYY-MM-DD> · <run-slug>` (never rewrite another run's section); read it at Step 0 of every future run on the same project. A legacy `.fable-it-reports/lessons.md` (pre-v3.1.0 runs) may be read for lessons, read-only; never create or write `.fable-it-reports/`.
 
-**OKF frontmatter.** Every Markdown file the run writes for people or agents to read later starts at line 1 with an OKF v0.3 frontmatter block (one-home CONTRACT §7): `evidence.md` (`type: Evidence Ledger`), `decisions.md` (`type: Decision Log`), `dod.md` (`type: Definition of Done`), `report.md` (`type: Build Report`), `lessons.md` (`type: Lessons`) and the credentials artifact (`type: Credentials Notice`). Shape:
+**OKF frontmatter.** Every Markdown file the run writes for people or agents to read later starts at line 1 with an OKF v0.3 frontmatter block (one-home CONTRACT §7): `evidence.md` (`type: Evidence Ledger`), `decisions.md` (`type: Decision Log`), `dod.md` (`type: Definition of Done`), `REPORT-<run-slug>.md` (`type: Build Report`), `lessons.md` (`type: Lessons`) and `CREDENTIALS-<run-slug>.md` (`type: Credentials Notice`). Shape:
 
 ```yaml
 ---
@@ -209,6 +209,7 @@ tags: [build-it, report]
 generated: { by: "build-it/4.4.0", at: "<ISO-8601 time the report was written>" }
 status: stable
 x-build-it-goal: "<goal, one line>"
+x-build-it-run: "<run-slug>"
 x-build-it-verified: <count of VERIFIED rows, each backed by a ledger entry>
 x-build-it-implemented-not-verified: <n>
 x-build-it-blocked: <n>
@@ -246,7 +247,7 @@ Run window: <start> → <end>   |   Model: <detected model + posture row>   |   
 
 Every status cell obeys the claim gate: VERIFIED rows quote their `evidence.md` entry; rows without a ledger entry cannot read VERIFIED. Fill the report from the ledger, not from memory. Progress comes from the quoted `status-write view` output, never a typed percent.
 
-**Communication register:** written for a teammate waking up and catching up. Lead with the outcome; complete sentences; no invented codenames, no fragment/arrow-chain shorthand; include what matters even if longer — readable beats concise. Roll durable lessons (failed approaches, env quirks worth keeping) from `run-memory.md` into `.do-it/build/reports/lessons.md` (OKF `type: Lessons`; append under a dated heading, keep the frontmatter).
+**Communication register:** written for a teammate waking up and catching up. Lead with the outcome; complete sentences; no invented codenames, no fragment/arrow-chain shorthand; include what matters even if longer — readable beats concise. Roll durable lessons (failed approaches, env quirks worth keeping) from `run-memory.md` into `.do-it/build/reports/lessons.md` (OKF `type: Lessons`; append one `## <YYYY-MM-DD> · <run-slug>` section, keep the frontmatter).
 
 ## Step 7 — Verify with fresh eyes (mandatory before delivery)
 
@@ -262,9 +263,9 @@ Before dispatching, replace `<S>` with the resolved build state folder (`$S`).
 
 ## Step 8 — Deliver the artifacts
 
-Write to the report location (default `.do-it/build/reports/`, i.e. `$R`; never the repo root):
-1. **The status report** (Step 6 format, with its OKF frontmatter) at `.do-it/build/reports/report.md`.
-2. **The credentials artifact** — if any token, login, or credential was created this run, a separate file `.do-it/build/reports/CREDENTIALS.md` listing each (service, value, where used, how to rotate), with frontmatter `type: Credentials Notice` (title and description name the services, never a secret value). Never bury credentials in report prose. Before writing it, check it will not be committed: `mkdir -p "$R" && git -C "$R" check-ignore -q CREDENTIALS.md` must succeed; if it does not, add the reports folder to `.gitignore` first (a fresh project may not ignore `.do-it/build/reports/` yet).
+Write to the report location (default `.do-it/build/reports/`, i.e. `$R`; never the repo root). Create it with `node "$P" reports --create --project "$PROJ"`: on first creation in a project whose `.gitignore` does not yet cover it, the script prints the one line to add (for example `.do-it/build/reports/`). build-it never edits `.gitignore`: quote that line to the user at the top of the report's recommended next actions.
+1. **The status report** (Step 6 format, with its OKF frontmatter) at `.do-it/build/reports/REPORT-<run-slug>.md`. One file per run: never overwrite another run's report.
+2. **The credentials artifact** — if any token, login, or credential was created this run, a separate file `.do-it/build/reports/CREDENTIALS-<run-slug>.md` listing each (service, value, where used, how to rotate), with frontmatter `type: Credentials Notice` (title and description name the services, never a secret value). Never bury credentials in report prose. Before writing it, check it will not be committed: `git -C "$R" check-ignore -q CREDENTIALS-<run-slug>.md` must succeed. If it does not (a fresh project may not ignore `.do-it/build/reports/` yet), still write it so no credential is lost, never stage or commit it, and put the `.gitignore` line first in the report's recommended next actions with a warning that the credentials file is untracked but not ignored.
 
 Tell the user the exact paths, then stop. Do not append a plan or "want me to continue?" — the turn-end gate forbids ending on a promise, and a finished run ends on the outcome.
 
