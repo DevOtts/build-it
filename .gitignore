@@ -1,11 +1,11 @@
 # build-it run artifacts (generated per run — never commit)
 BUILD-IT-REPORT.md
 SKILL-PUBLISH-REPORT.md
-.build-it-reports/
+.build-it-reports
 # legacy (pre-v3.1.0 rename) run artifacts
 FABLE-IT-REPORT.md
-.fable-it-reports/
-.taskstate/
+.fable-it-reports
+.taskstate
 *.credentials
 .full.credentials
 
@@ -19,6 +19,15 @@ FABLE-IT-REPORT.md
 # Private research — contains personal information, never publish
 docs/research/v3-research/
 
+# do-it one-home (migrate)
+.plan-it/*.state.json
+.review-it
+.do-it/runs/
+.do-it/*/state/
+.do-it/plan/*.state.json
+.do-it/plan/state.json
+.do-it/build/reports/
+.do-it/deploy/router.lock
+.do-it/deploy/last-run.json
 # one-home (build-it 4.4.0): build state and reports
 .do-it/build/state/
-.do-it/build/reports/

@@ -1,11 +1,13 @@
 ---
+type: Session Card
+title: "build-it-rename-v3.1.0"
 session: build-it-rename-v3.1.0
 alias: claudinho
 session_id: 7f3cfc86-78cc-43c8-ad06-c796222278f1
 project: build-it (repo folder still fable-it at close; mv pending)
 cwd: /Users/macbook/Workspace/Devotts/fable-it
 date: 2026-07-25
-status: done
+x-conclude-it-outcome: done
 tags: [rename, release, build-it, lifecycle-family, marketplaces, build-it-run]
 ---
 
